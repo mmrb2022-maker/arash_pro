@@ -13,6 +13,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>ARASH Pro — برنامه‌ریز مطالعه</title>
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="system.css">
 </head>
 <body>
 <a class="sr-only" href="#dashboard">پرش به محتوا</a>
@@ -70,7 +71,7 @@
  <button data-page="charts"><span>◉</span><small>نمودارها</small></button>
  <button id="openMore" type="button"><span>•••</span><small>بیشتر</small></button>
 </nav>
-<main>
+<main id="mainContent">
 <section class="page active" id="dashboard">
 <div class="dashboard-topline"><div><span class="eyebrow">ARASH PRO</span><h1>میز کار امروز</h1><p class="muted">قدم بعدی را مشخص کن؛ بقیهٔ مسیر با آرش.</p></div><span class="today-mark">امروز</span></div>
 <div class="dashboard-progress" id="dashboardProgress"></div>
@@ -133,10 +134,16 @@
   </div>
 </noscript>
 <script src="data.js"></script>
+<script src="system.js"></script>
 <script src="ui.js"></script>
 <script>
+  /* (H6) به‌روزرسانی بی‌صدا ممنوع: سرویس‌ورکر تازه فقط با تأیید کاربر فعال می‌شود */
   if ('serviceWorker' in navigator) {
-    addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').then(reg => {
+        if (window.ARASH_SYS) window.ARASH_SYS.watchSW(reg);
+      }).catch(() => {});
+    });
   }
 </script>
 </body>

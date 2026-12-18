@@ -205,10 +205,21 @@ function tx(store, mode = 'readonly') {
   return db.transaction(store, mode).objectStore(store)
  }
 
+/* (H3) کش خواندن: هر store یک‌بار از IndexedDB خوانده می‌شود و با هر نوشتن
+   باطل می‌گردد. هیچ رکوردی تغییر نمی‌کند؛ فقط اسکن تکراری حذف می‌شود. */
+const _readCache = new Map();
+function invalidateCache(s) {
+  if (s) _readCache.delete(s); else _readCache.clear()
+ }
+
 function all(s) {
+  if (_readCache.has(s)) return Promise.resolve(_readCache.get(s).slice());
   return new Promise((res, rej) => {
    let r = tx(s).getAll();
-   r.onsuccess = () => res(r.result);
+   r.onsuccess = () => {
+    _readCache.set(s, r.result);
+    res(r.result.slice())
+   };
    r.onerror = () => rej(r.error)
   })
  }
@@ -224,7 +235,7 @@ function get(s, id) {
 function put(s, v) {
   return new Promise((res, rej) => {
    let r = tx(s, 'readwrite').put(v);
-   r.onsuccess = () => res(v);
+   r.onsuccess = () => { invalidateCache(s); res(v) };
    r.onerror = () => rej(r.error)
   })
  }
@@ -232,7 +243,7 @@ function put(s, v) {
 function del(s, id) {
   return new Promise((res, rej) => {
    let r = tx(s, 'readwrite').delete(id);
-   r.onsuccess = () => res();
+   r.onsuccess = () => { invalidateCache(s); res() };
    r.onerror = () => rej(r.error)
   })
  }
@@ -240,7 +251,7 @@ function del(s, id) {
 function clear(s) {
   return new Promise((res, rej) => {
    let r = tx(s, 'readwrite').clear();
-   r.onsuccess = () => res();
+   r.onsuccess = () => { invalidateCache(s); res() };
    r.onerror = () => rej(r.error)
   })
  }
@@ -379,11 +390,16 @@ function presetCapacity(start, end, cfg = {}) {
    pagesPer75 = Number(rawPages) > 0 ? Number(rawPages) : CAP_DEFAULTS.pagesPer75,
    testsPer75 = Number.isFinite(Number(rawTests)) && rawTests !== undefined && rawTests !== null && Number(rawTests) >= 0 ? Number(rawTests) : CAP_DEFAULTS.testsPer75,
    minutes = slotMinutes(start, end),
-   ratio = minutes / 75;
+   ratio = minutes / 75,
+   /* (I1) هر درس چگالی خودش را دارد: یک درس محاسباتی ۱۰ صفحه در ۷۵ دقیقه نمی‌خواند.
+      نگاشت از تنظیمات می‌آید ({درس: ضریب})؛ پیش‌فرض ۱ = رفتار قبلی. */
+   densityMap = cfg.density || cfg.subjectDensity || {},
+   subject = cfg.subject,
+   density = subject && Number.isFinite(Number(densityMap[subject])) && Number(densityMap[subject]) > 0 ? Number(densityMap[subject]) : 1;
   return {
    minutes,
-   pages: Math.max(0, Math.round(ratio * pagesPer75)),
-   tests: Math.max(0, Math.round(ratio * testsPer75))
+   pages: Math.max(0, Math.round(ratio * pagesPer75 * density)),
+   tests: Math.max(0, Math.round(ratio * testsPer75 * (density < 1 ? 1 : density)))
   }
  }
 
@@ -397,7 +413,7 @@ function buildPresetSlots(cfg = {}) {
      subject = isClass ? raw.slice(0, -1) : raw,
      part = dailyParts[i + 2],
      type = subject === 'نمازجمعه' ? 'برنامه شخصی' : isClass ? 'کلاس' : 'مطالعه';
-    let cap = (type === 'مطالعه' || type === 'تست') ? presetCapacity(part[0], part[1], cfg) : { pages: 0, tests: 0 };
+    let cap = (type === 'مطالعه' || type === 'تست') ? presetCapacity(part[0], part[1], { ...cfg, subject }) : { pages: 0, tests: 0 };
     out.push({
      id: `arash-weekly-v1-${batch}-${day}-${i+3}`,
      day,
@@ -860,6 +876,7 @@ function currentDB() { return db; }
 
 /* ---------- جایگزینی کامل داده‌ها (برای بازیابی پشتیبان) ---------- */
 async function replaceAll(data) {
+  invalidateCache();
   const txAll = db.transaction(stores, 'readwrite');
   for (const s of stores) {
     const os = txAll.objectStore(s);

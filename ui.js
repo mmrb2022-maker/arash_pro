@@ -40,16 +40,25 @@ function faPct(n, digits = 1) {
   } [c]))
  }
 
-function notify(msg) {
-  alert(window.__arashFaText ? window.__arashFaText(msg) : msg)
+/* بازخورد: لایهٔ سیستم (توست/دیالوگ) — alert/confirm/prompt حذف شد (A1–A3) */
+function _faMsg(msg) { return window.__arashFaText ? window.__arashFaText(msg) : msg }
+
+function notify(msg, type) {
+  const t = _faMsg(msg)
+  if (window.ARASHUI) return window.ARASHUI.notify(t, type || 'info')
+  alert(t)
  }
 
-function ask(msg) {
-  return confirm(window.__arashFaText ? window.__arashFaText(msg) : msg)
+function ask(msg, opts) {
+  const t = _faMsg(msg)
+  if (window.ARASHUI) return window.ARASHUI.confirm(t, opts || {})
+  return confirm(t)
  }
 
-function askInput(msg, ...args) {
-  return prompt(window.__arashFaText ? window.__arashFaText(msg) : msg, ...args)
+function askInput(msg, def, opts) {
+  const t = _faMsg(msg)
+  if (window.ARASHUI) return window.ARASHUI.prompt(t, def == null ? '' : String(def), opts || {})
+  return prompt(t, def)
  }
 
 let chartRange = 30,
@@ -58,6 +67,7 @@ let chartRange = 30,
 function showPage(p) {
   setMenu(false);
   document.querySelectorAll('.page').forEach(x => x.classList.toggle('active', x.id === p));
+  if (window.ARASH_SYS) window.ARASH_SYS.afterPage(p);
   document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('active', x.dataset.page === p || ((p === 'settingsRules' || p === 'settingsAppearance') && x.dataset.page === 'settings')));
   document.querySelectorAll('#bottomNav [data-page]').forEach(x => x.classList.toggle('active', x.dataset.page === p || ((p === 'settingsRules' || p === 'settingsAppearance') && x.dataset.page === 'settings')));
   closeMoreSheet();
@@ -66,6 +76,8 @@ function showPage(p) {
   if (p === 'reports') buildReport();
   if (p === 'charts') renderCharts();
  }
+
+window.__arashShowPage = showPage;   /* برای میان‌برها و لایهٔ سیستم */
 
 $('nav').addEventListener('click', e => {
   let b = e.target.closest('button[data-page]');
@@ -213,7 +225,7 @@ function dShort(date) {
 
 async function applyPresetSchedule() {
   let existing = await all('slots');
-  if (!ask('برنامهٔ هفتگی فعلی از امروز جایگزین می‌شود. سوابق گذشته و زنگ‌های جبرانی حفظ می‌شوند. ادامه می‌دهی؟')) return;
+  if (!await ask('برنامهٔ هفتگی فعلی از امروز جایگزین می‌شود. سوابق گذشته و زنگ‌های جبرانی حفظ می‌شوند. ادامه می‌دهی؟')) return;
   let today = localDate(),
    pcfg = setCapCfg(await setting());
   for (let old of existing.filter(x => !x.isMakeup && slotActiveOn(x, today))) {
@@ -378,16 +390,16 @@ async function record(slot, timing = null) {
   let totalPages = slot.isMakeup ? (old?.makeupCompletedPages || 0) : (old?.pages || 0) + (old?.carriedPages || 0),
    totalTests = slot.isMakeup ? (old?.makeupCompletedTests || 0) : (old?.tests || 0) + (old?.carriedTests || 0),
    checked = !!old?.checked;
-  if (slot.type === 'کلاس' || slot.type === 'نهایی' || slot.type === 'برنامه شخصی') checked = ask('این فعالیت انجام شد؟\n\nتأیید = انجام‌شده | لغو = انجام‌نشده');
+  if (slot.type === 'کلاس' || slot.type === 'نهایی' || slot.type === 'برنامه شخصی') checked = await ask('این فعالیت انجام شد؟\n\nتأیید = انجام‌شده | لغو = انجام‌نشده');
   else {
    if (slot.pages > 0) {
-    let v = askInput('مجموع صفحات انجام‌شده (ابتدا صفحات عقب‌مانده، سپس صفحات جدید)', String(totalPages));
+    let v = await askInput('مجموع صفحات انجام‌شده (ابتدا صفحات عقب‌مانده، سپس صفحات جدید)', String(totalPages));
     if (v === null) return;
     totalPages = Number(v);
     if (!Number.isInteger(totalPages) || totalPages < 0 || totalPages > slot.pages) return notify('یک عدد صحیح بین صفر و تعداد صفحات برنامه‌ریزی‌شده وارد کن.');
    }
    if (slot.tests > 0) {
-    let v = askInput('مجموع تست‌های انجام‌شده (ابتدا تست‌های عقب‌مانده، سپس تست‌های جدید)', String(totalTests));
+    let v = await askInput('مجموع تست‌های انجام‌شده (ابتدا تست‌های عقب‌مانده، سپس تست‌های جدید)', String(totalTests));
     if (v === null) return;
     totalTests = Number(v);
     if (!Number.isInteger(totalTests) || totalTests < 0 || totalTests > slot.tests) return notify('یک عدد صحیح بین صفر و تعداد تست‌های برنامه‌ریزی‌شده وارد کن.');
@@ -560,13 +572,13 @@ async function submitTestSession(slot) {
   const runId = slot.id + '_' + selectedDate;
   const prior = await get('testRuns', runId);
   if (prior) return notify('نتیجهٔ تست‌های این زنگ قبلاً ثبت شده است. برای جلوگیری از دوباره‌شماری، ثبت مجدد مسدود شد.');
-  const startRaw = askInput('شمارهٔ اولین تست این زنگ را وارد کن:', '1');
+  const startRaw = await askInput('شمارهٔ اولین تست این زنگ را وارد کن:', '1');
   if (startRaw === null) return;
   const start = Number(startRaw);
   if (!Number.isInteger(start) || start < 1) return notify('شمارهٔ شروع باید عدد صحیح مثبت باشد.');
   const end = start + Number(slot.tests) - 1;
   const resource = slot.resourceId ? await get('resources', slot.resourceId) : null;
-  const chapter = resource?.name || askInput('نام فصل یا مبحث تست‌ها را وارد کن:', '');
+  const chapter = resource?.name || await askInput('نام فصل یا مبحث تست‌ها را وارد کن:', '');
   if (!chapter) return notify('برای ثبت تست‌ها نام فصل یا مبحث لازم است.');
   const correct = await chooseCorrectTests(start, end);
   if (correct === null) return;
@@ -769,7 +781,7 @@ async function reviewAction(m, correct, slotId) {
  }
 
 async function deleteWithConfirm(store, id, msg) {
-  if (!ask(msg)) return;
+  if (!await ask(msg)) return;
   await del(store, id);
   await render()
  }
@@ -836,7 +848,7 @@ async function finalizeDay() {
    byId = new Map(records.filter(r => r.date === date).map(r => [r.slotId, r]));
   const missing = slots.filter(s => !byId.has(s.id));
   const done = slots.filter(s => byId.get(s.id)?.status === 'done').length;
-  if (!ask(`ثبت نهایی روز ${date}\n\nتعداد زنگ‌ها: ${slots.length}\nتکمیل‌شده: ${done}\nثبت‌نشده و منتقل‌شونده به عقب‌ماندگی: ${missing.length}\n\nادامه می‌دهی؟`)) return;
+  if (!await ask(`ثبت نهایی روز ${date}\n\nتعداد زنگ‌ها: ${slots.length}\nتکمیل‌شده: ${done}\nثبت‌نشده و منتقل‌شونده به عقب‌ماندگی: ${missing.length}\n\nادامه می‌دهی؟`)) return;
   for (const slot of missing) {
    const resource = slot.resourceId ? await get('resources', slot.resourceId) : null;
    await put('records', {
@@ -896,7 +908,13 @@ async function finalizeDay() {
   await render();
   await renderCalendar();
   if ($('reports').classList.contains('active')) await buildReport();
-  notify('روز با موفقیت ثبت نهایی شد؛ عقب‌ماندگی‌ها حفظ شدند و برنامهٔ روز بعد باز شد.');
+  if (window.ARASHUI && window.ARASHUI.celebrate) {
+   window.ARASHUI.celebrate({
+    title: 'روز ثبت شد',
+    text: `${fa(doneCount)} از ${fa(slots.length)} زنگ کامل شد · ${fa(missing.length)} مورد به عقب‌ماندگی رفت · فردا باز شد.`
+   });
+  }
+  notify('روز با موفقیت ثبت نهایی شد؛ عقب‌ماندگی‌ها حفظ شدند و برنامهٔ روز بعد باز شد.', 'success');
  }
 
 async function renderFinalPolicyAudit() {
@@ -947,7 +965,15 @@ async function completeFinalBacklog(recordId) {
   notify('جلسهٔ نهایی تکمیل شد و از فهرست عقب‌ماندگی خارج شد.');
  }
 
+/* (H4) هم‌آمیزی رندر: چند درخواست هم‌زمان، یک بازسازی DOM */
+let _renderInFlight = null;
 async function render() {
+  if (_renderInFlight) return _renderInFlight;
+  _renderInFlight = (async () => { try { await renderNow(); } finally { _renderInFlight = null; } })();
+  return _renderInFlight;
+ }
+
+async function renderNow() {
   let [slots, resources, records, mistakes] = await Promise.all(stores.slice(0, 4).map(all));
   let testRuns = await all('testRuns');
   let finalized = await get('finalizations', selectedDate);
@@ -995,6 +1021,7 @@ async function render() {
   if ($('dayDetailPage').classList.contains('active')) await renderDayPage();
   if ($('calendar').classList.contains('active')) await renderCalendar();
   if ($('charts').classList.contains('active')) await renderCharts();
+  if (window.ARASH_SYS) window.ARASH_SYS.enhance();
  }
 
 function chartEsc(v) {
@@ -1256,10 +1283,10 @@ async function suggestCapacity(slotId, sugRaw) {
   if (!s) return notify('این زنگ پیدا نشد.');
   const sug = capacitySuggestion(s),
    def = sugRaw ? sugRaw.split(',') : [sug.pages, sug.tests],
-   p = askInput(`تعداد صفحهٔ این زنگ (${s.subject} · ${s.start}–${s.end} · ${fa(sug.minutes)} دقیقه)`, String(s.pages || def[0]));
+   p = await askInput(`تعداد صفحهٔ این زنگ (${s.subject} · ${s.start}–${s.end} · ${fa(sug.minutes)} دقیقه)`, String(s.pages || def[0]));
   if (p === null) return;
   if (!validWholeCount(Number(p))) return notify('تعداد صفحه باید عدد صحیح نامنفی باشد.');
-  const t = askInput('تعداد تست این زنگ', String(s.tests || def[1]));
+  const t = await askInput('تعداد تست این زنگ', String(s.tests || def[1]));
   if (t === null) return;
   if (!validWholeCount(Number(t))) return notify('تعداد تست باید عدد صحیح نامنفی باشد.');
   if (!Number(p) && !Number(t)) return notify('دست‌کم یکی از صفحه یا تست باید بیشتر از صفر باشد.');
@@ -1556,11 +1583,12 @@ async function renderCalendar() {
     bySlot = new Map(dayRecords.map(r => [r.slotId, r])),
     past = dt < today,
     finalMissed = past && planned.some(s => s.type === 'نهایی' && bySlot.get(s.id)?.status !== 'done'),
-    bad = past && planned.length > 0 && planned.some(s => bySlot.get(s.id)?.status !== 'done'),
+    recent = dt >= localDate(new Date(Date.now() - 7 * 86400000)),
+    bad = past && recent && planned.length > 0 && planned.some(s => bySlot.get(s.id)?.status !== 'done'),
     good = past && planned.length > 0 && planned.every(s => bySlot.get(s.id)?.status === 'done'),
     bg = finalMissed ? '#e0485f' : bad ? '#e0a13a' : good ? '#2fae7a' : '#8d8f9c',
     isToday = dt === today;
-   html += `<button class="daybtn ${dt === selectedCalendarDate ? 'active' : ''} ${isToday ? 'today' : ''}" data-date="${dt}" title="${esc(dateLabel(dt))}" ${inRange ? '' : 'disabled'} style="min-width:0;opacity:${inRange?1:.35};--daybg:${bg};border:${dt === selectedCalendarDate ? '2px solid #b79bff' : '1px solid transparent'}">${faNum(cell.num)}</button>`
+   html += `<button class="daybtn ${dt === selectedCalendarDate ? 'active' : ''} ${isToday ? 'today' : ''}" data-date="${dt}" title="${esc(dateLabel(dt))}" ${(inRange || dayRecords.length) ? '' : 'disabled'} style="min-width:0;opacity:${(inRange || dayRecords.length)?1:.35};--daybg:${bg};border:${dt === selectedCalendarDate ? '2px solid #b79bff' : '1px solid transparent'}">${faNum(cell.num)}</button>`
   }
   $('monthGrid').innerHTML = html;
   $('calendarWeekStrip').innerHTML = days.map((d, i) => {
@@ -1568,7 +1596,7 @@ async function renderCalendar() {
    dt.setDate(dt.getDate() - dayIndex(selectedCalendarDate) + i);
    let ds = localDate(dt),
     rg = range90(),
-    ok = ds >= rg.start && ds <= rg.end,
+    ok = (ds >= rg.start && ds <= rg.end) || records.some(r => r.date === ds),
     num = calSystem === 'gregorian' ? dt.getDate() : isoJalali(ds).jd;
    return `<button class="daybtn ${ds===selectedCalendarDate?'active':''}" data-date="${ds}" title="${esc(dateLabel(ds))}" ${ok?'':'disabled'}>${d}<small>${faNum(num)}</small></button>`
   }).join('')
@@ -1660,13 +1688,38 @@ async function exportBackup() {
     ...data,
     checksum: checksum(raw)
    };
-  let blob = new Blob([JSON.stringify(envelope, null, 2)], {
+  /* (H7) خروجی بدون محافظت، در دست هر کسی که فایل را بگیرد خواناست.
+     پیش‌فرض پیشنهادی: رمزدار. انتخاب با کاربر است. */
+  let out = envelope, suffix = '';
+  if (window.ARASHUI) {
+   const withPass = await ask('پشتیبان را با رمز محافظت کنم؟\n\nبدون رمز، هر کسی این فایل را باز کند همهٔ سوابق را می‌خواند.', {
+    title: 'خروجی پشتیبان',
+    confirm: 'با رمز',
+    cancel: 'بدون رمز'
+   });
+   if (withPass) {
+    const pw = await askInput('یک رمز برای این فایل بگذار (حداقل ۸ نویسه). این رمز را جایی نگه دار؛ اگر گم شود بازیابی ممکن نیست.', '');
+    if (pw === null) return notify('خروجی لغو شد.', 'warn');
+    if (String(pw).length < 8) return notify('رمز کوتاه‌تر از ۸ نویسه بود؛ خروجی لغو شد.', 'danger');
+    try {
+     const boxed = await window.ARASHUI.encrypt ? null : null;
+     const enc = await window.ARASH_SYS.encryptBackup(JSON.stringify(envelope), String(pw));
+     out = { app: 'ARASH Pro', version: 3, encrypted: true, createdAt: new Date().toISOString(), checksum: checksum(JSON.stringify(envelope)), ...enc };
+     suffix = '_ramz';
+    } catch (e) {
+     return notify('ساخت نسخهٔ رمزدار ناموفق بود: ' + e.message, 'danger');
+    }
+   } else {
+    notify('پشتیبان بدون رمز ساخته شد؛ آن را جای امن نگه دار.', 'warn', 4000);
+   }
+  }
+  let blob = new Blob([JSON.stringify(out, null, 2)], {
     type: 'application/json'
    }),
    url = URL.createObjectURL(blob),
    a = document.createElement('a');
   a.href = url;
-  a.download = 'ARASH_backup_' + localDate() + '.json';
+  a.download = 'ARASH_backup_' + localDate() + suffix + '.json';
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1500)
  }
@@ -1700,6 +1753,17 @@ async function importBackup() {
   if (!f) return notify('ابتدا فایل پشتیبان را انتخاب کن.');
   try {
    let data = JSON.parse(await f.text());
+   /* (H7) فایل رمزدار: نسخهٔ ۳ */
+   if (data && data.encrypted) {
+    if (!window.ARASH_SYS) throw Error('لایهٔ رمزگشایی در دسترس نیست.');
+    const pw = await askInput('این پشتیبان رمزدار است. رمز فایل را وارد کن.', '');
+    if (pw === null) return notify('بازیابی لغو شد.');
+    let plain;
+    try { plain = await window.ARASH_SYS.decryptBackup(data, String(pw)); }
+    catch (e) { throw Error('رمز درست نیست یا فایل آسیب دیده است.'); }
+    data = JSON.parse(plain);
+    notify('رمز درست بود؛ فایل باز شد.', 'success');
+   }
    if (data.app !== 'ARASH Pro' || ![1, 2].includes(data.version) || !data.stores || !stores.slice(0, 5).every(s => Array.isArray(data.stores[s]))) throw Error('ساختار فایل معتبر نیست.');
    normalizeBackupStores(data);
    for (let s of stores) {
@@ -1720,7 +1784,7 @@ async function importBackup() {
     delete copy.checksum;
     if (checksum(JSON.stringify(copy)) !== data.checksum) throw Error('بررسی سلامت فایل شکست خورد؛ ممکن است فایل تغییر کرده یا ناقص باشد.')
    }
-   if (!ask('بازیابی، اطلاعات فعلی را جایگزین می‌کند. ابتدا پشتیبان بگیر. ادامه می‌دهی؟')) return;
+   if (!await ask('بازیابی، اطلاعات فعلی را جایگزین می‌کند. ابتدا پشتیبان بگیر. ادامه می‌دهی؟')) return;
    await replaceAll(data);
    
    await render();
@@ -1734,29 +1798,29 @@ async function importBackup() {
 async function editSlot(id) {
   let s = await get('slots', id);
   if (!s) return;
-  let subject = askInput('نام درس', s.subject);
+  let subject = await askInput('نام درس', s.subject);
   if (subject === null) return;
   let resources = await all('resources'),
    resourceLabel = resources.map((r, i) => `${i+1}. ${r.subject} · ${r.name}`).join('\n');
-  let resourceChoice = askInput('شمارهٔ منبع مرتبط (blank = none):\n' + resourceLabel, resources.findIndex(r => r.id === s.resourceId) >= 0 ? String(resources.findIndex(r => r.id === s.resourceId) + 1) : '');
+  let resourceChoice = await askInput('شمارهٔ منبع مرتبط (blank = none):\n' + resourceLabel, resources.findIndex(r => r.id === s.resourceId) >= 0 ? String(resources.findIndex(r => r.id === s.resourceId) + 1) : '');
   if (resourceChoice === null) return;
   let resourceId = resourceChoice.trim() ? resources[Number(resourceChoice) - 1]?.id || null : null;
   if (resourceChoice.trim() && !resourceId) return notify('شمارهٔ منبع معتبر نیست.');
   if (resourceId && resources.find(r => r.id === resourceId).subject !== (subject.trim() || s.subject)) return notify('درس زنگ باید با درس منبع یکسان باشد.');
-  let type = askInput('نوع فعالیت: مطالعه، تست، مرور، نهایی، کلاس یا شخصی', s.type);
+  let type = await askInput('نوع فعالیت: مطالعه، تست، مرور، نهایی، کلاس یا شخصی', s.type);
   if (type === null) return;
   if (!['مطالعه', 'تست', 'مرور', 'نهایی', 'کلاس', 'برنامه شخصی'].includes(type)) return notify('نوع فعالیت معتبر نیست.');
-  let start = askInput('زمان شروع (ساعت:دقیقه)', s.start);
+  let start = await askInput('زمان شروع (ساعت:دقیقه)', s.start);
   if (start === null) return;
-  let end = askInput('زمان پایان (ساعت:دقیقه)', s.end);
+  let end = await askInput('زمان پایان (ساعت:دقیقه)', s.end);
   if (end === null) return;
   if (!validTimeRange(start, end)) return notify('بازهٔ زمانی معتبر نیست.');
   if (hasOverlap(await all('slots'), s.day, start, end, s.id)) return notify('این بازهٔ زمانی با زنگ دیگری در همین روز تداخل دارد.');
-  let pagesRaw = askInput('صفحات برنامه‌ریزی‌شده', s.pages || 0);
+  let pagesRaw = await askInput('صفحات برنامه‌ریزی‌شده', s.pages || 0);
   if (pagesRaw === null) return;
   let pages = Number(pagesRaw);
   if (!validWholeCount(pages)) return notify('تعداد صفحات باید عدد صحیح و غیرمنفی باشد.');
-  let testsRaw = askInput('تست‌های برنامه‌ریزی‌شده', s.tests || 0);
+  let testsRaw = await askInput('تست‌های برنامه‌ریزی‌شده', s.tests || 0);
   if (testsRaw === null) return;
   let tests = Number(testsRaw);
   if (!validWholeCount(tests)) return notify('تعداد تست‌ها باید عدد صحیح و غیرمنفی باشد.');
@@ -1808,15 +1872,15 @@ async function editSlot(id) {
 async function editResource(id) {
   let r = await get('resources', id);
   if (!r) return;
-  let subject = askInput('درس', r.subject);
+  let subject = await askInput('درس', r.subject);
   if (subject === null) return;
-  let name = askInput('نام فصل / مبحث', r.name);
+  let name = await askInput('نام فصل / مبحث', r.name);
   if (name === null) return;
-  let pagesRaw = askInput('مجموع صفحات', r.pages);
+  let pagesRaw = await askInput('مجموع صفحات', r.pages);
   if (pagesRaw === null) return;
   let pages = Number(pagesRaw);
   if (!validWholeCount(pages)) return notify('تعداد صفحات باید عدد صحیح و غیرمنفی باشد.');
-  let testsRaw = askInput('مجموع تست‌ها', r.tests);
+  let testsRaw = await askInput('مجموع تست‌ها', r.tests);
   if (testsRaw === null) return;
   let tests = Number(testsRaw);
   if (!validWholeCount(tests)) return notify('تعداد تست‌ها باید عدد صحیح و غیرمنفی باشد.');
@@ -1849,7 +1913,7 @@ $('switchDemo').onclick = () => {
 
 $('resetDemo').onclick = async () => {
   if (!demoMode) return notify('ابتدا وارد فضای آزمایشی شو.');
-  if (!ask('تمام داده‌های نمونه در فضای آزمایشی پاک شود؟ فضای واقعی تغییری نمی‌کند.')) return;
+  if (!await ask('تمام داده‌های نمونه در فضای آزمایشی پاک شود؟ فضای واقعی تغییری نمی‌کند.')) return;
   for (const st of stores) await clear(st);
   await seedDemoData();
   await render();
@@ -1876,7 +1940,7 @@ $('addMistake').onclick = addMistake;
 $('saveSettings').onclick = saveSettings;
 
 $('defaults').onclick = async () => {
-  if (ask('تنظیمات فعلی با مقادیر پیش‌فرض جایگزین شود؟')) {
+  if (await ask('تنظیمات فعلی با مقادیر پیش‌فرض جایگزین شود؟')) {
    await put('settings', {
     id: 'main',
     goal: '',
@@ -1930,7 +1994,7 @@ $('thisMonth').onclick = () => {
  };
 
 $('wipeBtn').onclick = async () => {
-  if (ask('تمام اطلاعات آرش در این مرورگر برای همیشه حذف می‌شود. مطمئنی؟') && ask('تأیید نهایی: همهٔ برنامه‌ها، منابع، سوابق و اشتباهات حذف شوند؟')) {
+  if (await ask('تمام اطلاعات آرش در این مرورگر برای همیشه حذف می‌شود. مطمئنی؟') && await ask('تأیید نهایی: همهٔ برنامه‌ها، منابع، سوابق و اشتباهات حذف شوند؟')) {
    for (let s of stores) await clear(s);
    await render();
    notify('اطلاعات حذف شد.')
@@ -2120,7 +2184,7 @@ async function stopTimer() {
   };
   const slotId = timerState.slotId;
   if (effectiveMs < 60 * 1000) {
-    if (!ask('کمتر از یک دقیقه تمرکز ثبت شده است. تایمر لغو شود؟')) return;
+    if (!await ask('کمتر از یک دقیقه تمرکز ثبت شده است. تایمر لغو شود؟')) return;
     writeTimer(null); paintTimer(); await render();
     return;
   }
@@ -2130,12 +2194,12 @@ async function stopTimer() {
   clearInterval(timerTick); timerTick = null;
   if (!slot) { notify('این زنگ پیدا نشد؛ زمان ثبت نشد.'); return; }
   if (slot.type === 'مرور') { notify('زنگ مرور با تایمر ثبت نمی‌شود.'); return; }
-  if (!ask(`تایمر بسته شود؟\n\nزمان مفید: ${fa(Math.round(effectiveMs / 60000))} دقیقه\nاکنون مقدار انجام‌شده را ثبت می‌کنیم.`)) return;
+  if (!await ask(`تایمر بسته شود؟\n\nزمان مفید: ${fa(Math.round(effectiveMs / 60000))} دقیقه\nاکنون مقدار انجام‌شده را ثبت می‌کنیم.`)) return;
   selectedDate = timerState && timerState.date ? timerState.date : selectedDate;
   await record(slot, payload);
 }
 
-function restoreTimer() {
+async function restoreTimer() {
   if (!timerState) return;
   if (!timerState.startedAt) { writeTimer(null); return; }
   startTicking();
@@ -2187,7 +2251,7 @@ if ($('focusPause')) $('focusPause').addEventListener('click', () => {
 if ($('focusStop')) $('focusStop').addEventListener('click', async e => { e.preventDefault(); await stopTimer(); });
 if ($('focusCancel')) $('focusCancel').addEventListener('click', async () => {
   if (!timerState) return;
-  if (!ask('تایمر بدون ثبت زمان لغو شود؟')) return;
+  if (!await ask('تایمر بدون ثبت زمان لغو شود؟')) return;
   writeTimer(null); paintTimer(); clearInterval(timerTick); timerTick = null; await render();
 });
 

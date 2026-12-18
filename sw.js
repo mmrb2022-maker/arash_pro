@@ -1,11 +1,13 @@
 /* ARASH Pro — Service Worker
    راهبرد: پیش‌بارگذاری پوستهٔ برنامه و پاسخ آفلاین از کش.
    با هر تغییر نسخه، CACHE را بالا ببر تا کاربر نسخهٔ تازه بگیرد. */
-const CACHE = 'arash-pro-v1.0.0';
+const CACHE = 'arash-pro-v2.0.0';
 const ASSETS = [
   './',
   './index.html',
   './app.css',
+  './system.css',
+  './system.js',
   './data.js',
   './ui.js',
   './manifest.webmanifest',
@@ -16,7 +18,7 @@ const ASSETS = [
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE).then(c => c.addAll(ASSETS))
   );
 });
 
@@ -51,4 +53,9 @@ self.addEventListener('fetch', event => {
       return res;
     }).catch(() => hit))
   );
+});
+
+/* (H6) فقط با پیام صریح صفحه، نسخهٔ تازه جای قدیمی را می‌گیرد */
+self.addEventListener('message', event => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
