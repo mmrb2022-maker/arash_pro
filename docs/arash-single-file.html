@@ -1299,6 +1299,41 @@ html[data-theme="light"] .dlg-error{color:#b3253c}
   #makeupDaySettings>section>.grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
 }
 
+/* ═══════════════════════════════════════════════════════════════════
+   W. هدر: نشان و نام درشت‌تر + حذف چیپ «فضای واقعی»
+   چیپ فضای کاری فقط در حالت آزمایشی نشان داده می‌شود (نگهبان ایمنی
+   دادهٔ نمونه حفظ می‌شود). تاریخ به ردیف دوم رفت تا ردیف اول کامل
+   در اختیار لوگو و نام باشد.
+   ═══════════════════════════════════════════════════════════════════ */
+#workspaceChip[hidden]{display:none!important}
+
+.hero{
+  grid-template-columns:auto minmax(0,1fr) auto auto!important;
+  grid-template-areas:"brand brand theme menu" "date date theme menu"!important;
+  row-gap:2px!important;
+}
+.hero .brand-lockup{grid-area:brand;justify-self:start}
+.hero #headerDate{
+  grid-area:date;justify-self:start;text-align:start!important;
+  margin:0!important;font-size:var(--fs-1)!important;opacity:.82;
+  letter-spacing:.2px;max-width:100%
+}
+
+/* نشان و وردمارک درشت‌تر */
+.brand-lockup{gap:12px!important}
+.brand-logo{width:52px!important;height:52px!important;border-radius:14px!important}
+.brand-wordmark{width:126px!important;height:20.8px!important}
+
+@media (max-width:400px){
+  .brand-lockup{gap:10px!important}
+  .brand-logo{width:46px!important;height:46px!important;border-radius:12px!important}
+  .brand-wordmark{width:110px!important;height:18px!important}
+}
+@media (max-width:340px){
+  .brand-logo{width:40px!important;height:40px!important}
+  .brand-wordmark{width:96px!important;height:15.8px!important}
+}
+
 </style>
 </head>
 <body>
@@ -5477,7 +5512,8 @@ $('modeStatus').textContent = demoMode ? 'حالت آزمایشی' : 'حالت �
 
 $('modeHelp').textContent = demoMode ? 'دادهٔ نمونه در یک پایگاه‌دادهٔ جداگانه فعال است؛ دادهٔ واقعی تو دست‌نخورده مانده.' : 'پایگاه‌دادهٔ اصلی تو فعال است؛ دادهٔ آزمایشی جدا نگه‌داری می‌شود.';
 
-$('workspaceChip').textContent = demoMode ? 'فضای آزمایشی · دادهٔ نمونه' : 'فضای واقعی';
+/* چیپ فضای کاری فقط در حالت آزمایشی دیده می‌شود؛ در حالت واقعی حذف شد */
+if ($('workspaceChip')) { $('workspaceChip').textContent = demoMode ? 'فضای آزمایشی · دادهٔ نمونه' : ''; $('workspaceChip').hidden = !demoMode }
 
 $('switchLive').onclick = () => {
   if (safeStorage.setItem('arash-mode', 'live')) location.reload();

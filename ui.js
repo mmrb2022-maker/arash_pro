@@ -1954,7 +1954,8 @@ $('modeStatus').textContent = demoMode ? 'حالت آزمایشی' : 'حالت �
 
 $('modeHelp').textContent = demoMode ? 'دادهٔ نمونه در یک پایگاه‌دادهٔ جداگانه فعال است؛ دادهٔ واقعی تو دست‌نخورده مانده.' : 'پایگاه‌دادهٔ اصلی تو فعال است؛ دادهٔ آزمایشی جدا نگه‌داری می‌شود.';
 
-$('workspaceChip').textContent = demoMode ? 'فضای آزمایشی · دادهٔ نمونه' : 'فضای واقعی';
+/* چیپ فضای کاری فقط در حالت آزمایشی دیده می‌شود؛ در حالت واقعی حذف شد */
+if ($('workspaceChip')) { $('workspaceChip').textContent = demoMode ? 'فضای آزمایشی · دادهٔ نمونه' : ''; $('workspaceChip').hidden = !demoMode }
 
 $('switchLive').onclick = () => {
   if (safeStorage.setItem('arash-mode', 'live')) location.reload();
