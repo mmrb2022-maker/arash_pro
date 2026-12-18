@@ -373,3 +373,33 @@ html[data-theme="light"] .chart-ring.na{background:conic-gradient(#e6e0ee 0 100%
 
 .slot-progress{height:5px;margin:6px 0 2px}
 .slot-progress-note{font-size:11px;font-variant-numeric:tabular-nums;margin-bottom:2px}
+
+/* ============================================================
+   اصلاحات بازبینی ۴۳۰px — پنج مورد تأییدشده
+   ============================================================ */
+
+/* (۱) کنتراست تم روشن: برچسب فیلد، متن ریز، زیرنویس کارت‌ها */
+html[data-theme="light"]{--muted:#5f5670}
+html[data-theme="light"] .field label{color:#4b4358}
+html[data-theme="light"] .muted{color:#5f5670}
+html[data-theme="light"] .item .muted{color:#5a5168}
+html[data-theme="light"] .mini-progress-card small{color:#57506a}
+html[data-theme="light"] .dashboard-topline .muted{color:#57506a}
+html[data-theme="light"] input::placeholder{color:#8b8397}
+
+/* (۲) سرستون تقویم و دکمهٔ alt در تم روشن */
+html[data-theme="light"] #monthGrid>div.stats{color:#6c6380!important}
+html[data-theme="light"] .btn.alt{color:#4b3573!important;background:#ece5f8!important;border-color:#ded3f0!important;font-size:12px}
+html[data-theme="light"] .btn.sm{font-size:12px}
+
+/* (۳) نوار تمرکز: تپ‌تارگت ۴۴px و جداکردن «لغو» */
+.focus-actions .btn{min-height:44px;min-width:52px;padding:10px 14px;font-size:13px}
+#focusCancel{margin-inline-start:auto}
+body.timer-active{padding-bottom:calc(88px + 113px)!important}
+
+/* (۴) صفحهٔ برنامه: مهار ارتفاع روز باز و دکمه‌های بلندتر */
+#weeklyList details[open] .part-list{max-height:420px;overflow:auto;padding-inline-end:4px}
+#weeklyList .btn.sm{min-height:40px}
+
+/* (۵) برچسب‌های خلاصهٔ امروز در موبایل */
+@media(max-width:430px){.today-summary .stats .muted{font-size:10.5px!important}}

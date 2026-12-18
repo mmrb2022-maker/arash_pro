@@ -2039,9 +2039,11 @@ function paintTimer() {
   if (!timerState) {
     bar.hidden = true;
     document.body.classList.remove('focus-mode');
+    document.body.classList.remove('timer-active');
     return;
   }
   bar.hidden = false;
+  document.body.classList.add('timer-active');
   const slot = (timerState.subject || 'زنگ') + '';
   $('focusSubject').textContent = timerState.subject || 'در حال تمرکز';
   $('focusClock').textContent = formatClock(timerElapsedMs());
