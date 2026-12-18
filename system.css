@@ -771,3 +771,13 @@ body .daybtn[disabled]::after{opacity:.3}
 body .weekstrip .daybtn::after{display:none}
 .time-shell.persian-idle input[type="time"]{color:transparent!important}
 .time-shell .date-overlay{inset-inline-start:calc(var(--sp-3) + 26px)!important}
+/* پاس نهم: عدم برخورد لایهٔ نمایش با آیکن بومی فیلد */
+.date-shell .date-overlay{inset-inline-start:var(--sp-3)!important;max-width:calc(100% - 52px)!important}
+body .date-shell input[type="date"],body .date-shell input[type="time"]{padding-inline-end:34px!important}
+body .num-shell input[type="number"]{padding-inline-start:var(--sp-3)!important}
+body .settings-chevron{transform:scaleX(-1);display:inline-block}
+body .settings-icon svg{stroke-width:1.6}
+/* فیلد تاریخ میز کار: ردیف خودش، تمام‌عرض، بدون بریدگی */
+.today-plan-card .item-top{flex-wrap:wrap!important;row-gap:var(--sp-2)!important}
+.today-plan-card #dashboardDate{max-width:none!important;width:100%!important;order:9}
+.today-plan-card .item-top>div{flex:1 1 100%}

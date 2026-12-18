@@ -32,7 +32,9 @@
     mistake: '<circle cx="12" cy="12" r="8.5"/><path d="M9 9l6 6M15 9l-6 6"/>',
     chart: '<path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 16V11M12.5 16V7M17 16v-4"/>',
     report: '<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5"/>',
-    settings: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.2 5.2l2.1 2.1M16.7 16.7l2.1 2.1M18.8 5.2l-2.1 2.1M7.3 16.7l-2.1 2.1"/>',
+    settings: '<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2.1" fill="var(--calm-surface)"/><circle cx="15" cy="12" r="2.1" fill="var(--calm-surface)"/><circle cx="8" cy="17" r="2.1" fill="var(--calm-surface)"/>',
+    gear: '<circle cx="12" cy="12" r="3.1"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l1.7-1.2-1.9-3.3-1.9.9a7.6 7.6 0 0 0-2.6-1.5L14.4 3h-3.8l-.4 2.4a7.6 7.6 0 0 0-2.6 1.5l-2-.9L3.7 9.3l1.8 1.2a7.6 7.6 0 0 0 0 3l-1.8 1.2 1.9 3.3 2-.9a7.6 7.6 0 0 0 2.6 1.5l.4 2.4h3.8l.4-2.4a7.6 7.6 0 0 0 2.6-1.5l1.9.9 1.9-3.3z"/>',
+    palette: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 1.9-1 1.3-2-.6-1.1.2-2.2 1.4-2.2h1.8a3.4 3.4 0 0 0 3.4-3.4C19.9 7.3 16.4 3.5 12 3.5z"/><circle cx="8.6" cy="9" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="7.4" r="1.1" fill="currentColor" stroke="none"/><circle cx="7.4" cy="13" r="1.1" fill="currentColor" stroke="none"/>',
     backup: '<path d="M12 3v11"/><path d="M8 10.5 12 14l4-3.5"/><path d="M4 16v3.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V16"/>',
     more: '<circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/>',
     moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>',
@@ -46,7 +48,7 @@
 
   function paintIcons(root = document) {
     // نگاشت گلیف‌های قدیمی به آیکن‌های تازه
-    const map = { '←': 'back', '→': 'back', '⌂': 'home', '▦': 'calendar', '◷': 'clock', '▤': 'book', '▥': 'report', '▣': 'book', '◎': 'mistake', '◉': 'chart', '⚙': 'settings', '◇': 'backup', '•••': 'more', '◐': 'moon', '✧': 'settings', '↗': 'arrowUp' };
+    const map = { '←': 'back', '→': 'back', '⌂': 'home', '▦': 'calendar', '◷': 'clock', '▤': 'book', '▥': 'report', '▣': 'book', '◎': 'mistake', '◉': 'chart', '⚙': 'gear', '◇': 'backup', '•••': 'more', '◐': 'moon', '✧': 'palette', '↗': 'arrowUp' };
     $$('.menu-grid button i, .more-grid button span, .bottom-nav button span, .settings-icon, .theme-quick, .settings-back', root).forEach((el) => {
       const t = (el.textContent || '').trim();
       const name = map[t];
@@ -93,7 +95,10 @@
         ov.className = 'date-overlay';
         shell.appendChild(ov);
         const paint = () => {
-          ov.textContent = inp.value ? fmtJ(inp.value, { weekday: true }) : 'انتخاب تاریخ';
+          if (!inp.value) { ov.textContent = 'انتخاب تاریخ'; return; }
+          const j = A.isoJalali ? A.isoJalali(inp.value) : null;
+          const months = A.J_MONTHS || [];
+          ov.textContent = j ? `${toFa(j.jd)} ${months[j.jm - 1] || ''} ${toFa(j.jy)}` : inp.value;
         };
         inp.addEventListener('focus', () => shell.classList.remove('persian-idle'));
         inp.addEventListener('blur', () => { paint(); shell.classList.add('persian-idle'); });
