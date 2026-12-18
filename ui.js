@@ -251,7 +251,7 @@ async function saveTheme(theme) {
     updatedAt: Date.now()
    })
   } catch (e) {
-   console.warn('Theme preference was not saved to IndexedDB', e)
+   console.warn('تنظیم تم در IndexedDB ذخیره نشد', e)
   }
  }
 
@@ -355,7 +355,7 @@ async function record(slot, timing = null) {
   let totalPages = slot.isMakeup ? (old?.makeupCompletedPages || 0) : (old?.pages || 0) + (old?.carriedPages || 0),
    totalTests = slot.isMakeup ? (old?.makeupCompletedTests || 0) : (old?.tests || 0) + (old?.carriedTests || 0),
    checked = !!old?.checked;
-  if (slot.type === 'کلاس' || slot.type === 'نهایی' || slot.type === 'برنامه شخصی') checked = ask('Was this activity completed?\n\nOK = Completed | Cancel = Not completed');
+  if (slot.type === 'کلاس' || slot.type === 'نهایی' || slot.type === 'برنامه شخصی') checked = ask('این فعالیت انجام شد؟\n\nتأیید = انجام‌شده | لغو = انجام‌نشده');
   else {
    if (slot.pages > 0) {
     let v = askInput('مجموع صفحات انجام‌شده (ابتدا صفحات عقب‌مانده، سپس صفحات جدید)', String(totalPages));
@@ -398,7 +398,7 @@ async function record(slot, timing = null) {
     await put('allocations', a)
    }
   } else if (!binary) {
-   // Recalculate this slot's carry allocations on edits instead of duplicating them.
+   // بازمحاسبهٔ تخصیص عقب‌ماندگی این زنگ هنگام ویرایش، به‌جای تکثیر رکوردها
    for (const a of allocs.filter(a => a.makeupSlotId === slot.id && a.date === selectedDate)) {
     await del('allocations', a.id)
    }
@@ -965,7 +965,7 @@ function chartCard(title, sub, body) {
 
 function chartRing(title, done, total, unit) {
   let pct = total ? Math.min(100, done / total * 100) : 0;
-  return chartCard(title, 'درصد پیشرفت کلی', `<div class="chart-ring-wrap"><div class="chart-ring" style="--pct:${pct.toFixed(2)}%"><b>${faPct(pct)}</b></div><div><div class="chart-big">${Math.round(done).toLocaleString('fa-IR')}<span style="font-size:12px;color:#a99bbd"> / ${Math.round(total).toLocaleString('fa-IR')}</span></div><div class="chart-meta">${unit} انجام‌شده</div><div class="chart-meta">${Math.max(0,Math.round(total-done)).toLocaleString('fa-IR')} باقی‌مانده</div></div></div>`)
+  return chartCard(title, 'درصد پیشرفت کلی', `<div class="chart-ring-wrap"><div class="chart-ring" style="--pct:${pct.toFixed(2)}%"><b>${faPct(pct)}</b></div><div><div class="chart-big" dir="ltr">${Math.round(done).toLocaleString('fa-IR')}<span style="font-size:12px;color:#a99bbd"> / ${Math.round(total).toLocaleString('fa-IR')}</span></div><div class="chart-meta" dir="rtl">${unit} انجام‌شده</div><div class="chart-meta">${Math.max(0,Math.round(total-done)).toLocaleString('fa-IR')} باقی‌مانده</div></div></div>`)
  }
 
 function chartBarRows(rows) {
@@ -1117,8 +1117,14 @@ async function renderCharts() {
   });
   $('chartSubjects').innerHTML = chartBarRows(rows);
   $('chartTrends').innerHTML = chartCard('صفحات انجام‌شده', 'صفحات انجام‌شده در هر روز', chartLine(data.p, 'chart-line-a') + `<div class="chart-meta">مجموع: ${data.p.reduce((a,b)=>a+b,0).toLocaleString('fa-IR')} صفحه</div>`) + chartCard('تست‌های انجام‌شده', 'تست‌های انجام‌شده در هر روز', chartLine(data.t, 'chart-line-b') + `<div class="chart-meta">مجموع: ${data.t.reduce((a,b)=>a+b,0).toLocaleString('fa-IR')} تست</div>`);
-  const focusSeries = dates.map(dt => {
-   const ms = (records || []).filter(r => r.date === dt && r.effectiveMs).reduce((n, r) => n + (r.effectiveMs || 0), 0);
+  const focusDates = [];
+  for (let i = 0; i < chartRange; i++) {
+   const dd = new Date();
+   dd.setDate(dd.getDate() - (chartRange - 1 - i));
+   focusDates.push(localDate(dd));
+  }
+  const focusSeries = focusDates.map(dt => {
+   const ms = recent.filter(r => r.date === dt && r.effectiveMs).reduce((n, r) => n + (r.effectiveMs || 0), 0);
    return Math.round(ms / 60000);
   });
   $('chartTrends').insertAdjacentHTML('beforeend', chartCard('دقایق مفید', 'زمان واقعی تمرکز در هر روز', chartLine(focusSeries, 'chart-line-b') + `<div class="chart-meta">مجموع: ${focusSeries.reduce((a,b)=>a+b,0).toLocaleString('fa-IR')} دقیقه</div>`));
@@ -1481,7 +1487,7 @@ async function requestPersistence() {
   if (!navigator.storage?.persist) return notify('این نسخهٔ Chrome از درخواست نگهداری پایدار اطلاعات پشتیبانی نمی‌کند.');
   try {
    let ok = await navigator.storage.persist();
-   $('storageStatus').textContent = ok ? 'Chrome granted persistent storage. Manually clearing browser data can still delete information.' : 'Chrome did not grant persistent storage. Keep regular JSON backups.'
+   $('storageStatus').textContent = ok ? 'کروم نگهداری پایدار را قبول کرد؛ ولی پاک‌کردن دستی دادهٔ مرورگر همچنان اطلاعات را حذف می‌کند.' : 'کروم اجازهٔ نگهداری پایدار نداد؛ پشتیبان JSON را مرتب بگیر.'
   } catch (e) {
    notify('درخواست ناموفق بود: ' + e.message)
   }
@@ -1530,7 +1536,7 @@ async function editSlot(id) {
   if (subject === null) return;
   let resources = await all('resources'),
    resourceLabel = resources.map((r, i) => `${i+1}. ${r.subject} · ${r.name}`).join('\n');
-  let resourceChoice = askInput('Linked resource number (blank = none):\n' + resourceLabel, resources.findIndex(r => r.id === s.resourceId) >= 0 ? String(resources.findIndex(r => r.id === s.resourceId) + 1) : '');
+  let resourceChoice = askInput('شمارهٔ منبع مرتبط (blank = none):\n' + resourceLabel, resources.findIndex(r => r.id === s.resourceId) >= 0 ? String(resources.findIndex(r => r.id === s.resourceId) + 1) : '');
   if (resourceChoice === null) return;
   let resourceId = resourceChoice.trim() ? resources[Number(resourceChoice) - 1]?.id || null : null;
   if (resourceChoice.trim() && !resourceId) return notify('شمارهٔ منبع معتبر نیست.');
