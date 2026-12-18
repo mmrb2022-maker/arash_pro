@@ -256,6 +256,9 @@
         done(val === undefined ? true : val);
       });
       dlg.showModal();
+      /* دیالوگ بعد از enhance ساخته می‌شود؛ لایهٔ نمایش فارسی باید روی خودش اجرا شود
+         تا ساعت بومی «۰۸:۱۵» دیده شود، نه «08:15 AM». */
+      try { dateEchoes(dlg); numberEchoes(dlg); } catch {}
       if (onMount) { try { onMount(dlg, done); } catch (e) { console.warn(e); } }
       const first = dlg.querySelector('input,select,textarea');
       if (first) { first.focus(); if (first.select) try { first.select(); } catch {} }

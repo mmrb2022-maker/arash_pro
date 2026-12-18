@@ -451,7 +451,7 @@ async function record(slot, timing = null) {
   if (slot.type === 'کلاس' || slot.type === 'نهایی' || slot.type === 'برنامه شخصی') {
    /* دو گزینهٔ صریح به‌جای «ادامه می‌دهم» که معنای پرسش را گم می‌کرد */
    if (window.ARASHUI && window.ARASHUI.choice) {
-    const picked = await window.ARASHUI.choice(`«${slot.subject}» (${slot.start}–${slot.end})\n\nاین فعالیت انجام شد؟`, [
+    const picked = await window.ARASHUI.choice(`«${slot.subject}» \u2066${slot.start}–${slot.end}\u2069\n\nاین فعالیت انجام شد؟`, [
      { label: 'انجام شد', value: 'done', kind: 'primary' },
      { label: 'انجام نشد', value: 'missed', kind: 'alt' }
     ], { title: 'ثبت فعالیت', cancel: false });
@@ -1856,7 +1856,7 @@ async function editSlot(id) {
    }
   ], {
    title: 'ویرایش زنگ',
-   message: `${days[s.day]} · ${s.start}–${s.end}`,
+   message: `${days[s.day]} · \u2066${s.start}–${s.end}\u2069`,
    confirm: 'ذخیرهٔ تغییرات',
    validate: (v) => {
     if (!v.subject.trim()) return 'نام درس نمی‌تواند خالی باشد.';
