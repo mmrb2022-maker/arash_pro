@@ -265,24 +265,37 @@ function badId(v) {
   return Object.assign(new Error('شناسهٔ یک رکورد نامعتبر است و ذخیره نشد.'), { code: 'E_BAD_ID', id: String(v).slice(0, 40) });
  }
 
+/* کانال همگام‌سازی بین تب‌ها: نوشتن در یک تب، کش تب دیگر را باطل می‌کند */
+let _sync = null;
+try { if (typeof BroadcastChannel === 'function') _sync = new BroadcastChannel('arash-sync') } catch { }
+const _externalListeners = new Set();
+function onExternalChange(fn) { if (typeof fn === 'function') _externalListeners.add(fn) }
+function _announce() { try { if (_sync) _sync.postMessage({ at: Date.now() }) } catch { } }
+if (_sync) _sync.onmessage = () => {
+  invalidateCache();
+  for (const fn of _externalListeners) { try { fn() } catch { } }
+};
+
 function put(s, v) {
   if (!v || !validId(v.id)) return Promise.reject(badId(v && v.id));
   return new Promise((res, rej) => {
    let r = tx(s, 'readwrite').put(v);
-   r.onsuccess = () => { invalidateCache(s); res(v) };
+   r.onsuccess = () => { invalidateCache(s); _announce(); res(v) };
    r.onerror = () => rej(r.error)
   })
  }
 
 function putMany(s, arr) {
   if (!Array.isArray(arr) || !arr.length) return Promise.resolve(0);
+  /* همان گاردی که put دارد؛ نوشتن گروهی نباید راه دورزدن اعتبارسنجی شناسه باشد */
+  for (const v of arr) if (!v || !validId(v.id)) return Promise.reject(badId(v && v.id));
   return new Promise((res, rej) => {
    let t;
    try { t = db.transaction(s, 'readwrite'); }
    catch (e) { return rej(e); }
    const os = t.objectStore(s);
    for (const v of arr) os.put(v);
-   t.oncomplete = () => { invalidateCache(s); res(arr.length); };
+   t.oncomplete = () => { invalidateCache(s); _announce(); res(arr.length); };
    t.onerror = () => rej(t.error);
    t.onabort = () => rej(t.error || new Error('نوشتن گروهی ناموفق بود.'))
   })
@@ -296,7 +309,7 @@ function delMany(s, ids) {
    catch (e) { return rej(e); }
    const os = t.objectStore(s);
    for (const id of ids) os.delete(id);
-   t.oncomplete = () => { invalidateCache(s); res(ids.length); };
+   t.oncomplete = () => { invalidateCache(s); _announce(); res(ids.length); };
    t.onerror = () => rej(t.error);
    t.onabort = () => rej(t.error || new Error('حذف گروهی ناموفق بود.'))
   })
@@ -305,7 +318,7 @@ function delMany(s, ids) {
 function del(s, id) {
   return new Promise((res, rej) => {
    let r = tx(s, 'readwrite').delete(id);
-   r.onsuccess = () => { invalidateCache(s); res() };
+   r.onsuccess = () => { invalidateCache(s); _announce(); res() };
    r.onerror = () => rej(r.error)
   })
  }
@@ -313,7 +326,7 @@ function del(s, id) {
 function clear(s) {
   return new Promise((res, rej) => {
    let r = tx(s, 'readwrite').clear();
-   r.onsuccess = () => { invalidateCache(s); res() };
+   r.onsuccess = () => { invalidateCache(s); _announce(); res() };
    r.onerror = () => rej(r.error)
   })
  }
@@ -403,7 +416,8 @@ async function fingerprint(payload) {
  }
 
 async function verifyFingerprint(payload, expected) {
-  if (!expected) return false;
+  /* سکوت اینجا خطرناک بود: فراخوانی تک‌آرگومانی همیشه «دست‌کاری‌شده» می‌داد */
+  if (expected == null || expected === '') return Promise.reject(Object.assign(new Error('برای بررسی سلامت، مقدار checksum لازم است.'), { code: 'E_NO_CHECKSUM' }));
   if (String(expected).startsWith('sha256:')) return (await fingerprint(payload)) === expected;
   return checksum(JSON.stringify(payload)) === expected
  }
@@ -414,10 +428,15 @@ function clockMinutes(value) {
   return h * 60 + m;
  }
 
+/* عبور از نیمه‌شب مجاز است (۲۳:۰۰–۰۰:۱۵ = ۷۵ دقیقه)، ولی یک «بازهٔ ۲۳ ساعته»
+   یعنی اشتباه تایپی؛ سقف ۴ ساعت جلوی ظرفیت‌های بی‌معنا (۱۸۴ صفحه) را می‌گیرد. */
+const MAX_SLOT_MINUTES = 240;
 function validTimeRange(start, end) {
   const a = clockMinutes(start),
    b = clockMinutes(end);
-  return a !== null && b !== null && a !== b;
+  if (a === null || b === null || a === b) return false;
+  const len = b > a ? b - a : 1440 - a + b;
+  return len <= MAX_SLOT_MINUTES;
  }
 
 function validWholeCount(value) {
@@ -1008,7 +1027,7 @@ async function replaceAll(data) {
     for (const x of data.stores[s]) os.put(x);
   }
   await new Promise((res, rej) => {
-    txAll.oncomplete = res;
+    txAll.oncomplete = () => { _announce(); res() };
     txAll.onerror = () => rej(txAll.error);
     txAll.onabort = () => rej(txAll.error || new Error('aborted'));
   });
@@ -1034,7 +1053,7 @@ async function replaceAll(data) {
   dailyParts, weeklyPreset, buildPresetSlots, presetCapacity, slotMinutes, CAP_DEFAULTS, slotsForDate,
   /* محاسبات */
   mistakeStateAt, resourceProgressTotals, chartActivityTotals, chartHeatmapActivity,
-  reportRecordHasProgress, autoAllocateBacklog, ensurePastRecords,
+  reportRecordHasProgress, autoAllocateBacklog, ensurePastRecords, onExternalChange, MAX_SLOT_MINUTES,
   /* پشتیبان */
   checksum, checksumAsync, stableJSON, fingerprint, verifyFingerprint, validId, normalizeBackupStores, validateBackupData,
   /* دادهٔ نمونه */
