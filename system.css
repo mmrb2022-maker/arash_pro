@@ -1055,3 +1055,8 @@ body .pwa-versions dd{margin:0}body .pwa-versions dt{color:var(--muted)}
 body .install-steps{padding-inline-start:24px;line-height:2.1}
 body .install-qr{display:block;width:min(300px,100%);height:auto;margin:18px auto;background:white;border:10px solid white;border-radius:12px}
 body .pwa-qr-card{text-align:center}body #updates button{min-height:44px}
+
+/* T — دانلود APK در سایت؛ مستقل از نصب مرورگری */
+body .android-apk-link{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;min-height:48px;max-width:100%;text-align:center}
+body .android-download-card{border:1px solid var(--line)}
+body .android-download-card>p{line-height:1.9}body .android-download-card details{margin-top:12px}
