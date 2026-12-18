@@ -1,8 +1,20 @@
 <div dir="rtl">
 
-# ARASH Pro
+# ARASH Pro · آرش
 
-برنامه‌ریز آفلاین مطالعه، آزمون و پیگیری پیشرفت — بدون سرور، بدون حساب کاربری، با ذخیره‌سازی محلی.
+**برنامه‌ریز آفلاین مطالعه، آزمون و پیگیری پیشرفت** — بدون سرور، بدون حساب کاربری، بدون CDN؛ همهٔ داده‌ها در همان مرورگر می‌مانند.
+
+![نمای برنامه](docs/screenshot.png)
+
+| | |
+|---|---|
+| **نسخه** | ۲.۱ · مرداد ۱۴۰۵ |
+| **اجرا** | PWA آفلاین (IndexedDB + Service Worker) |
+| **زبان** | فارسی/RTL، تقویم جلالی |
+| **وابستگی** | هیچ (Vanilla JS، بدون build) |
+
+**دموی زنده:** پس از فعال‌کردن GitHub Pages → `https://<username>.github.io/arash124/`
+**نسخهٔ تک‌فایلی:** [`docs/arash-single-file.html`](docs/arash-single-file.html) (کل اپ + لوگو درون یک فایل، با `file://` هم باز می‌شود)
 
 ## ساختار پروژه
 
@@ -14,7 +26,11 @@
 | `ui.js` | لایهٔ رابط کاربری: رندر، رویدادها، نمودارها، تایمر تمرکز |
 | `sw.js` | Service Worker برای اجرای آفلاین و نصب روی صفحهٔ اصلی |
 | `manifest.webmanifest` | مشخصات PWA |
-| `icon.svg` / `icon-192.png` / `icon-512.png` | آیکن برنامه |
+| `boot.js` | ثبت سرویس‌ورکر (از HTML بیرون آمد تا CSP سخت‌گیرانه ممکن شود) |
+| `brand/` | نشان رسمی (دارک/لایت) و وردمارک `ΛRΛSH` |
+| `tests/smoke.py` | ۱۳ سنجهٔ دود رابط |
+| `tests/domain.test.mjs` | ۲۱ سنجهٔ منطق دامنه (Node، بدون وابستگی) |
+| `build_standalone.py` | ساخت نسخهٔ تک‌فایلی آفلاین |
 
 ## اجرا
 
@@ -87,10 +103,27 @@ python3 -m http.server 8080
 
 `slots` · `resources` · `records` · `mistakes` · `settings` · `allocations` · `finalizations` · `testRuns`
 
+## آزمون‌ها
+
+```bash
+node tests/domain.test.mjs                               # ۲۱ سنجه، صفر وابستگی
+python3 tests/smoke.py http://127.0.0.1:8080/index.html  # ۱۳ سنجهٔ دود (Playwright)
+```
+
+## امنیت و سلامت داده
+
+- **بدون `innerHTML` روی دادهٔ کاربر:** همهٔ متن‌ها از `esc()` و همهٔ شناسه‌ها در attribute از `attr()` می‌گذرند.
+- **قالب سخت‌گیرانهٔ شناسه** (`[A-Za-z0-9_.:-]{1,80}`) در لایهٔ داده و در بازیابی پشتیبان.
+- **CSP** در `index.html`؛ هیچ اسکریپت درون‌خطی در نسخهٔ چندفایلی نیست.
+- **اثر انگشت پشتیبان:** `SHA-256` روی JSON با کلیدهای مرتب (`sha256:`)، با پذیرش فایل‌های قدیمی FNV.
+- پشتیبان رمزدار (PBKDF2 + AES-GCM) و اعتبارسنجی ساختاری/ارجاعی پیش از جای‌گزینی.
+
 ## نشر روی GitHub Pages
 
-**Settings → Pages → Deploy from a branch → `main` / root**
-آدرس: `https://<username>.github.io/arash124/`
+**Settings → Pages → Source: Deploy from a branch → `main` / `/ (root)`**
+آدرس نهایی: `https://<username>.github.io/<repo>/`
+
+فایل `.nojekyll` از پیش هست تا GitHub فایل‌ها را دست‌کاری نکند.
 
 </div>
 
