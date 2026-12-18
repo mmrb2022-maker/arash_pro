@@ -1021,3 +1021,26 @@ html[data-theme="dark"] body #finalPolicyAudit .item.partial{background:#382d20!
 html[data-theme="dark"] body #finalPolicyAudit .item.partial .muted{color:#e3d1b5!important}
 body .time-shell input[type="time"]{direction:ltr!important;text-align:left;padding-left:12px!important;padding-right:36px!important}
 body .time-shell .date-overlay{left:12px!important;right:auto!important;inset-inline-start:auto!important;direction:ltr;text-align:left;max-width:calc(100% - 48px)!important}
+
+/* V — تاریخ زیر نشان، جبرانی داخل روز و عقب‌ماندگی درس‌محور */
+body .hero{grid-template-columns:1fr auto!important;grid-template-areas:"brand theme" "chip chip"!important}
+body .hero .brand-logo{width:62px!important;height:62px!important;flex:0 0 62px!important}
+body .hero #headerDate{grid-area:auto!important;margin-top:6px!important;text-align:right!important;white-space:normal;font-size:10px!important}
+body .toolbar-lockup{display:flex;align-items:center;gap:10px;min-width:0}
+body .toolbar-logo{display:block;width:42px;height:42px;flex:0 0 42px;border-radius:10px;background:center/contain no-repeat url(brand/icon-dark.png)}
+html[data-theme="light"] body .toolbar-logo{background-image:url(brand/icon-light.png)}
+body .toolbar-type{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+body #toolbarDate{font-size:9px;line-height:1.4;white-space:nowrap;color:inherit}
+body .scroll-toolbar{height:66px!important}
+body .daily-main-title{margin:14px 12px 4px!important}
+body .daily-makeup{margin:14px 8px;padding:14px 10px;border:1px solid var(--line);border-radius:14px;background:rgba(120,95,160,.06)}
+body .daily-makeup>h3{margin-bottom:14px!important}
+body .daily-config-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))!important;gap:12px}
+body .daily-makeup-form>.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))!important;gap:12px}
+body .daily-makeup-form .card{margin:0!important;min-width:0}
+body .daily-makeup-form .card>.grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+body .daily-makeup>button{margin-top:12px}
+body .backlog-subject{border:1px solid var(--line);border-radius:14px;margin:14px 0;padding:12px}
+body .backlog-subject>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+body .backlog-subject>summary span{font-size:12px;color:var(--muted)}
+body [hidden]{display:none!important}

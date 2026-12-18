@@ -13,8 +13,8 @@
 <link rel="icon" href="brand/icon-dark-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="brand/icon-dark.png">
 <title>ARASH Pro — برنامه‌ریز مطالعه</title>
-<link rel="stylesheet" href="app.css?v=2.2.2">
-<link rel="stylesheet" href="system.css?v=2.2.2">
+<link rel="stylesheet" href="app.css?v=2.3.0">
+<link rel="stylesheet" href="system.css?v=2.3.0">
 </head>
 <body>
 <a class="sr-only" href="#dashboard">پرش به محتوا</a>
@@ -24,13 +24,13 @@
     <span class="brand-logo" role="img" aria-label="نشان آرش: کمان‌گیر و کتاب"></span>
     <div class="brand-type">
       <span class="brand-wordmark" role="img" aria-label="ARASH"></span>
-      <div class="tag">HOPE IN ALLAH</div>
+      <div class="tag">HOPE IN ALLAH</div><div class="today" id="headerDate"></div>
     </div>
   </div>
-  <div class="today" id="headerDate"></div><div class="workspace-chip" id="workspaceChip">فضای واقعی</div>
+<div class="workspace-chip" id="workspaceChip">فضای واقعی</div>
   <div class="hero-foot"><span class="hero-line"></span><span>STUDY WITH PURPOSE</span><span class="hero-line"></span></div>
 </header>
-<div class="scroll-toolbar" id="scrollToolbar"><span class="toolbar-brand" role="img" aria-label="ARASH"></span><button class="toolbar-theme" id="toolbarTheme" type="button" aria-label="تغییر تم"></button><span class="toolbar-mark">↗</span></div>
+<div class="scroll-toolbar" id="scrollToolbar"><div class="toolbar-lockup"><span class="toolbar-logo" role="img" aria-label="نشان آرش"></span><div class="toolbar-type"><span class="toolbar-brand" role="img" aria-label="ARASH"></span><small id="toolbarDate"></small></div></div><button class="toolbar-theme" id="toolbarTheme" type="button" aria-label="تغییر تم"></button><span class="toolbar-mark">↗</span></div>
 <div class="menu-scrim" id="menuScrim"></div>
 
 <div class="more-scrim" id="moreScrim"></div>
@@ -57,7 +57,7 @@
 <div class="dashboard-topline"><div><span class="eyebrow">ARASH PRO</span><h1>میز کار امروز</h1><p class="muted">قدم بعدی را مشخص کن؛ بقیهٔ مسیر با آرش.</p></div><span class="today-mark">امروز</span></div>
 <div class="dashboard-progress" id="dashboardProgress"></div>
 <div class="card today-summary"><div class="item-top"><h2>خلاصهٔ امروز</h2><span class="pill" id="todayText"></span></div><div class="grid"><div class="stats"><b id="statSlots">۰</b><span class="muted">زنگ برنامه</span></div><div class="stats"><b id="statDone">۰</b><span class="muted">زنگ انجام‌شده</span></div><div class="stats"><b id="statPages">۰</b><span class="muted" id="statPagesLabel">صفحهٔ خوانده‌شده</span></div><div class="stats"><b id="statTests">۰</b><span class="muted" id="statTestsLabel">تست انجام‌شده</span></div></div></div>
-<div class="card today-plan-card"><div class="item-top"><div><span class="eyebrow">برنامهٔ اجرایی</span><h2>زنگ‌های امروز</h2></div><input id="dashboardDate" type="date" style="max-width:150px" aria-label="تاریخ برنامه" title="تاریخ برنامه"></div><div id="todaySlots"></div></div>
+<div class="card today-plan-card"><div class="item-top"><div><span class="eyebrow">برنامهٔ اجرایی</span><h2>زنگ‌های امروز</h2></div><input id="dashboardDate" type="date" style="max-width:150px" aria-label="تاریخ برنامه" title="تاریخ برنامه"></div><div id="todaySlots"></div></div><div class="card today-makeup-card"><h2>زنگ‌های جبرانی امروز</h2><div id="todayMakeupSlots"></div></div>
 <div class="card day-finalize-card"><div><span class="eyebrow">پایان روز</span><h2>ثبت نهایی و رفتن به روز بعد</h2><p class="muted">کارهای انجام‌نشده به عقب‌ماندگی منتقل می‌شوند و روز بعد باز می‌شود.</p><p class="muted" id="dayFinalStatus" aria-live="polite">ثبت روز فقط با تأیید تو انجام می‌شود.</p></div><button class="btn finalize-btn" id="finalizeDay">ثبت نهایی روز</button></div></section>
 <section class="page" id="plan"><div class="card"><div class="item-top"><h2>برنامهٔ هفتگی</h2><button class="btn sm" id="applyPresetSchedule">بارگذاری برنامهٔ آماده</button></div><p class="muted">هر روز حداکثر ۹ زنگ اصلی و ۳ زنگ جبرانی در پایان روز دارد. فقط زنگ‌های دارای درس نمایش داده می‌شوند؛ دادهٔ فرضی برای پرکردن برنامه ساخته نمی‌شود.</p><div id="presetScheduleStatus" class="muted"></div></div><div class="card"><h2>افزودن زنگ هفتگی</h2><div class="grid"><div class="field"><label for="pDay">روز هفته</label><select id="pDay"><option value="0">شنبه</option><option value="1">یکشنبه</option><option value="2">دوشنبه</option><option value="3">سه‌شنبه</option><option value="4">چهارشنبه</option><option value="5">پنجشنبه</option><option value="6">جمعه</option></select></div><div class="field"><label for="pSubject">درس</label><input id="pSubject" placeholder="حسابان" autocomplete="off"></div><div class="field"><label for="pResource">منبع یا مبحث مرتبط</label><select id="pResource"><option value="">بدون منبع مرتبط</option></select></div><div class="field"><label for="pType">نوع فعالیت</label><select id="pType"><option value="مطالعه">مطالعه</option><option value="تست">تست</option><option value="مرور">مرور</option><option value="نهایی">نهایی</option><option value="کلاس">کلاس</option><option value="برنامه شخصی">برنامهٔ شخصی</option></select></div><div class="field"><label for="pStart">شروع</label><input id="pStart" type="time" value="08:00"></div><div class="field"><label for="pEnd">پایان</label><input id="pEnd" type="time" value="09:15"></div><div class="field"><label for="pPages">صفحات برنامه‌ریزی‌شده</label><input id="pPages" type="number" min="0" value="0"></div><div class="field"><label for="pTests">تست‌های برنامه‌ریزی‌شده</label><input id="pTests" type="number" min="0" value="0"></div></div><button class="btn" id="addSlot">افزودن زنگ</button><p class="muted">تغییر برنامهٔ هفتگی، سوابق روزهای گذشته را تغییر نمی‌دهد.</p></div><div class="card"><h2>برنامهٔ هفتگی</h2><div id="weeklyList"></div></div></section>
 <section class="page" id="resources"><div class="card"><h2>افزودن منبع یا مبحث</h2><div class="grid"><div class="field"><label for="rSubject">درس</label><input id="rSubject" placeholder="فیزیک" autocomplete="off"></div><div class="field"><label for="rName">نام فصل یا مبحث</label><input id="rName" placeholder="حرکت‌شناسی" autocomplete="off"></div><div class="field"><label for="rPages">تعداد کل صفحات</label><input id="rPages" type="number" min="0" value="0"></div><div class="field"><label for="rTests">تعداد کل تست‌ها</label><input id="rTests" type="number" min="0" value="0"></div></div><button class="btn" id="addResource">افزودن منبع</button></div><div class="card"><h2>منابع ثبت‌شده</h2><div id="resourceList"></div></div></section>
@@ -114,9 +114,9 @@
     <p class="muted">این برنامه برای کار کردن به جاوااسکریپت نیاز دارد. آن را در تنظیمات مرورگر فعال کن و صفحه را دوباره باز کن.</p>
   </div>
 </noscript>
-<script src="data.js?v=2.2.2"></script>
-<script src="system.js?v=2.2.2"></script>
-<script src="ui.js?v=2.2.2"></script>
-<script src="boot.js?v=2.2.2"></script>
+<script src="data.js?v=2.3.0"></script>
+<script src="system.js?v=2.3.0"></script>
+<script src="ui.js?v=2.3.0"></script>
+<script src="boot.js?v=2.3.0"></script>
 </body>
 </html>

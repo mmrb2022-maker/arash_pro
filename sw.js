@@ -1,17 +1,17 @@
 /* ARASH Pro — Service Worker
    راهبرد: پوستهٔ برنامه از کش، دارایی‌ها «کش + تازه‌سازی پس‌زمینه».
    با هر انتشار، VER را بالا ببر؛ کلید کش از همین ساخته می‌شود. */
-const VER = '2.2.2';
+const VER = '2.3.0';
 const CACHE = 'arash-pro-v' + VER;
 const ASSETS = [
   './',
   './index.html',
-  './app.css?v=2.2.2',
-  './system.css?v=2.2.2',
-  './system.js?v=2.2.2',
-  './data.js?v=2.2.2',
-  './ui.js?v=2.2.2',
-  './boot.js?v=2.2.2',
+  './app.css?v=2.3.0',
+  './system.css?v=2.3.0',
+  './system.js?v=2.3.0',
+  './data.js?v=2.3.0',
+  './ui.js?v=2.3.0',
+  './boot.js?v=2.3.0',
   './manifest.webmanifest',
   './brand/icon-dark.png',
   './brand/icon-light.png',

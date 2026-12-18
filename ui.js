@@ -320,11 +320,13 @@ async function applyPresetSchedule() {
  }
 
 function renderWeeklyList(slots) {
+  const host=$('weeklyList'), initialized=host.dataset.initialized==='1', opened=new Set([...host.querySelectorAll('.week-day[open]')].map(el=>Number(el.dataset.weekDay)));
+  host.dataset.initialized='1';
   let today = localDate();
   $('weeklyList').innerHTML = days.map((d, i) => {
    let arr = slots.filter(s => s.day === i && slotActiveOn(s, today)).sort((a,b)=>Number(!!a.isMakeup)-Number(!!b.isMakeup)||a.start.localeCompare(b.start));
-   let rows = arr.map((slot,k) => `<div class="part-row"><span class="part-no">${fa(k+1)}</span><span class="part-time" dir="ltr">${esc(slot.start)}–${esc(slot.end)}</span><b>${esc(slot.subject)}</b><span class="pill">${slot.isMakeup?'جبرانی · ':''}${esc(activityLabel(slot.type))}</span><span class="part-actions"><button class="btn alt sm" data-edit-slot="${attr(slot.id)}">ویرایش</button><button class="btn red sm" data-del-slot="${attr(slot.id)}">حذف</button></span></div>`).join('');
-   return `<details class="week-day" ${i===0?'open':''}><summary>${d}<span>${fa(arr.length)} زنگ</span></summary><div class="part-list">${rows}</div></details>`
+   let rows = arr.filter(s=>!s.isMakeup).map((slot,k) => `<div class="part-row"><span class="part-no">${fa(k+1)}</span><span class="part-time" dir="ltr">${esc(slot.start)}–${esc(slot.end)}</span><b>${esc(slot.subject)}</b><span class="pill">${slot.isMakeup?'جبرانی · ':''}${esc(activityLabel(slot.type))}</span><span class="part-actions"><button class="btn alt sm" data-edit-slot="${attr(slot.id)}">ویرایش</button><button class="btn red sm" data-del-slot="${attr(slot.id)}">حذف</button></span></div>`).join('');
+   return `<details class="week-day" data-week-day="${i}" ${(initialized?opened.has(i):i===dayIndex(selectedDate))?'open':''}><summary>${d}<span>${fa(arr.length)} زنگ</span></summary><h3 class="daily-main-title">زنگ‌های اصلی</h3><div class="part-list">${rows}</div><section class="daily-makeup" data-daily-makeup="${i}"><h3>زنگ‌های جبرانی ${d}</h3><div class="daily-makeup-active"></div><div class="daily-makeup-form"></div><button class="btn sm" data-save-makeup-day="${i}">ذخیره و فعال‌سازی جبرانی‌های ${d}</button></section></details>`
   }).join('');
  }
 
@@ -1123,7 +1125,10 @@ async function renderNow() {
   let day = dayIndex(selectedDate),
    todaySlots = slots.filter(s => s.day === day && slotActiveOn(s, selectedDate)).sort((a, b) => a.start.localeCompare(b.start));
   let recMap = new Map(records.filter(r => r.date === selectedDate).map(r => [r.slotId, r]));
-  $('todaySlots').innerHTML = todaySlots.length ? todaySlots.map(s => slotHTML(s, recMap.get(s.id), mistakes, todaySlots, testRuns)).join('') : '<div class="empty">برای این روز زنگی برنامه‌ریزی نشده است.</div>';
+  const mainSlots=todaySlots.filter(s=>!s.isMakeup), makeupSlots=todaySlots.filter(s=>s.isMakeup);
+  $('todaySlots').innerHTML = mainSlots.length ? mainSlots.map(s => slotHTML(s, recMap.get(s.id), mistakes, todaySlots, testRuns)).join('') : '<div class="empty">برای این روز زنگ اصلی ثبت نشده است.</div>';
+  $('todayMakeupSlots').innerHTML = makeupSlots.length ? makeupSlots.map(s => slotHTML(s, recMap.get(s.id), mistakes, todaySlots, testRuns)).join('') : '<div class="empty">برای این روز زنگ جبرانی فعال نشده است. در برنامهٔ هفتگی، جبرانی همین روز را ذخیره و فعال کن.</div>';
+
   let source = $('mSourceSlot'),
    previous = source.value;
   source.innerHTML = '<option value="">انتخاب نشده</option>' + slots.filter(s => s.type === 'تست').map(s => `<option value="${attr(s.id)}">${days[s.day]} · ${esc(s.subject)} · ${esc(s.start)}</option>`).join('');
@@ -1444,7 +1449,7 @@ async function renderBacklog(slots, records) {
    allocs = await all('allocations'),
    rows = [];
   for (let r of records) {
-   let s = byId.get(r.slotId) || r.slotSnapshot;
+   let s = r.slotSnapshot || byId.get(r.slotId);
    if (!s || r.isMakeup || s.isMakeup || r.type === 'کلاس' || r.type === 'نهایی' || r.type === 'برنامه شخصی') continue;
    let related = allocs.filter(a => a.sourceRecordId === r.id),
     completedP = related.reduce((n, a) => n + (a.completedPages || 0), 0),
@@ -1459,8 +1464,51 @@ async function renderBacklog(slots, records) {
    })
   }
   rows.sort((a, b) => a.r.date.localeCompare(b.r.date));
-  $('backlogList').innerHTML = rows.length ? rows.map(x => `<div class="item"><b>${esc(x.r.subject||x.s.subject)} · ${esc(activityLabel(x.r.type||x.s.type))}</b><div class="muted">${esc(dShort(x.r.date))} · مانده: ${fa(x.pg)} صفحه · ${fa(x.ts)} تست</div></div>`).join('') : '<div class="empty">عقب‌ماندگی‌ای وجود ندارد.</div>'
+  const subjects=[...new Set(rows.map(x=>x.r.subject||x.s.subject))];
+  $('backlogList').innerHTML = subjects.length ? subjects.map(subject=>{
+   const group=rows.filter(x=>(x.r.subject||x.s.subject)===subject), totalP=group.reduce((n,x)=>n+x.pg,0),totalT=group.reduce((n,x)=>n+x.ts,0);
+   return `<details class="backlog-subject" open><summary><b>${esc(subject)}</b><span>${fa(totalP)} صفحه · ${fa(totalT)} تست · ${fa(group.length)} تکلیف</span></summary><div class="backlog-subject-items">${group.map(x=>{
+    const rel=allocs.filter(a=>a.sourceRecordId===x.r.id),reservedP=rel.reduce((n,a)=>n+Math.max(0,(a.pages||0)-(a.completedPages||0)),0),reservedT=rel.reduce((n,a)=>n+Math.max(0,(a.tests||0)-(a.completedTests||0)),0);
+    return `<div class="item backlog-task"><div class="item-top"><b>${esc(activityLabel(x.r.type||x.s.type))}</b><span class="pill">${x.r.manual?'ثبت دستی':'زنگ برنامه'}</span></div><div class="muted">${esc(dateLabel(x.r.date))} · ${x.s.start&&x.s.end?`<bdi>${esc(x.s.start)}–${esc(x.s.end)}</bdi>`:'ساعت تعیین نشده'}</div><div class="muted">${esc(x.r.chapter||'')}</div><div>باقی‌مانده: ${fa(x.pg)} صفحه · ${fa(x.ts)} تست</div>${reservedP||reservedT?`<div class="muted">در صف جبرانی: ${fa(reservedP)} صفحه · ${fa(reservedT)} تست</div>`:''}</div>`;
+   }).join('')}</div></details>`;
+  }).join('') : '<div class="empty">عقب‌ماندگی‌ای وجود ندارد.</div>';
+
  }
+
+async function renderDailyMakeups() {
+ const slots=(await all('slots')).filter(s=>s.isMakeup&&slotActiveOn(s,localDate()));
+ for(let d=0;d<7;d++) {
+  const host=document.querySelector(`[data-daily-makeup="${d}"] .daily-makeup-active`);if(!host)continue;
+  const arr=slots.filter(s=>s.day===d).sort((a,b)=>a.start.localeCompare(b.start));
+  host.innerHTML=arr.length?arr.map(s=>`<div class="item"><div class="item-top"><b>${esc(s.subject)} · جبرانی</b><span class="pill"><bdi>${esc(s.start)}–${esc(s.end)}</bdi></span></div><div class="muted">${esc(s.type)} · ${fa(s.pages||0)} صفحه · ${fa(s.tests||0)} تست</div><div class="actions"><button class="btn alt sm" data-edit-slot="${attr(s.id)}">ویرایش</button><button class="btn red sm" data-del-slot="${attr(s.id)}">حذف</button></div></div>`).join(''):'<div class="muted">هنوز جبرانی فعالی برای این روز نیست.</div>';
+ }
+}
+async function saveMakeupDay(day) {
+ const cfg=await setting(),slots=await all('slots'),active=slots.filter(s=>slotActiveOn(s,localDate())), values=[];
+ const candidates=active.filter(s=>!(s.isMakeup&&s.day===day&&Number.isInteger(s.makeupIndex)));
+ const mainEnd=Math.max(0,...active.filter(s=>s.day===day&&!s.isMakeup).map(s=>clockMinutes(s.end)||0));
+ for(let i=0;i<3;i++) {
+  const prefix=`mkcfg-${day}-${i}`,type=$(prefix+'-type').value;
+  const c={subject:$(prefix+'-subject').value.trim(),type,start:$(prefix+'-start').value,end:$(prefix+'-end').value,pages:type==='مطالعه'?Number($(prefix+'-pages').value):0,tests:type==='تست'?Number($(prefix+'-tests').value):0};
+  values.push(c);if(!c.subject)continue;
+  if(!validTimeRange(c.start,c.end)||!validWholeCount(c.pages)||!validWholeCount(c.tests)||!(c.pages||c.tests))return notify('درس، ساعت و ظرفیت مثبت هر جبرانی را کامل کن.');
+  if(clockMinutes(c.start)<mainEnd)return notify('جبرانی باید پس از زنگ‌های اصلی همان روز باشد.');
+  if(hasOverlap(candidates,day,c.start,c.end))return notify('ساعت جبرانی با زنگ دیگری تداخل دارد.');
+  candidates.push({...c,day,id:'candidate-'+i});
+ }
+ const changes=[];
+ for(let i=0;i<3;i++) {
+  const c=values[i];if(!c.subject)continue;
+  const existing=active.find(s=>s.isMakeup&&s.day===day&&s.makeupIndex===i);
+  if(!existing && active.filter(s=>s.isMakeup&&s.day===day).length+changes.filter(s=>!active.some(a=>a.id===s.id)).length>=3)return notify('برای هر روز حداکثر سه زنگ جبرانی مجاز است.');
+  changes.push({...existing,...c,id:existing?.id||uid(),day,makeupIndex:i,isMakeup:true,activeFrom:existing?.activeFrom||localDate(),createdAt:existing?.createdAt||Date.now(),updatedAt:Date.now()});
+ }
+ if(!changes.length)return notify('حداقل یک جبرانی دارای درس و ظرفیت وارد کن.');
+ await putMany('slots',changes);
+ await put('settings',{...cfg,id:'main',makeupSlotsByDay:{...(cfg.makeupSlotsByDay||{}),[day]:values},updatedAt:Date.now()});
+ if(day===dayIndex(selectedDate))await autoAllocateBacklog(selectedDate);
+ await render();notify('جبرانی‌ها ذخیره و فعال شدند؛ در میز کارِ همان روز نمایش داده می‌شوند.','success');
+}
 
 async function addMakeup() {
   const day = +$('mkDay').value,
@@ -1546,17 +1594,25 @@ async function loadSettings() {
   if ($('sPresetTests')) $('sPresetTests').value = String(capCfg.testsPer75);
   applyTheme(s.theme || getSavedTheme() || 'dark');
   $('themeSelect').value = document.documentElement.dataset.theme;
+  const currentMakeups=(await all('slots')).filter(x=>x.isMakeup&&slotActiveOn(x,localDate()));
   let html = '';
   for (let d = 0; d < 7; d++) {
-   html += `<section class="item" style="margin:12px 0"><b>${days[d]}</b><div class="grid">`;
+   html += `<section class="item" style="margin:12px 0"><b>${days[d]}</b><div class="grid daily-config-grid">`;
    for (let i = 0; i < 3; i++) {
-    let c = makeupConfig(s, d, i),
+    let c = currentMakeups.find(x=>x.day===d&&x.makeupIndex===i) || makeupConfig(s, d, i),
      prefix = `mkcfg-${d}-${i}`;
     html += `<div class="card" style="padding:12px"><b>زنگ جبرانی ${fa(i+1)}</b><div class="field"><label for="${prefix}-subject">درس</label><input id="${prefix}-subject" value="${esc(c.subject)}" placeholder="مثلاً فیزیک"></div><div class="field"><label for="${prefix}-type">نوع فعالیت</label><select id="${prefix}-type"><option value="مطالعه" ${c.type==='مطالعه'?'selected':''}>مطالعه</option><option value="تست" ${c.type==='تست'?'selected':''}>تست</option></select></div><div class="grid"><div class="field"><label for="${prefix}-start">شروع</label><input type="time" id="${prefix}-start" value="${esc(c.start)}"></div><div class="field"><label for="${prefix}-end">پایان</label><input type="time" id="${prefix}-end" value="${esc(c.end)}"></div></div><div class="grid"><div class="field"><label for="${prefix}-pages">ظرفیت صفحه</label><input type="number" min="0" step="1" id="${prefix}-pages" value="${Number(c.pages)||0}"></div><div class="field"><label for="${prefix}-tests">ظرفیت تست</label><input type="number" min="0" step="1" id="${prefix}-tests" value="${Number(c.tests)||0}"></div></div></div>`;
    }
    html += '</div></section>';
   }
+  document.querySelectorAll('.daily-makeup-form').forEach(el=>el.replaceChildren());
   $('makeupDaySettings').innerHTML = html;
+  for(let d=0;d<7;d++) {
+   const host=document.querySelector(`[data-daily-makeup="${d}"]`);
+   const form=$(`mkcfg-${d}-0-subject`)?.closest('section');
+   if(host&&form) {const grid=form.querySelector('.grid');host.querySelector('.daily-makeup-form').appendChild(grid);form.remove();}
+  }
+  await renderDailyMakeups();
  }
 
 function paintCalChoice() {
@@ -1575,6 +1631,7 @@ async function chooseCalSystem(v) {
   const old = await setting();
   await put('settings', { ...old, id: old.id || 'main', calendarSystem: calSystem });
   if ($('headerDate')) $('headerDate').textContent = dateLabel(localDate());
+  if ($('toolbarDate')) $('toolbarDate').textContent = dateLabel(localDate());
   if ($('todayText')) $('todayText').textContent = dateLabel(selectedDate);
   await render();
   await renderCalendar();
@@ -2109,10 +2166,10 @@ $('addManualBacklog').onclick = async () => {
 };
 // تمام تنظیمات جبرانی در برنامه؛ دکمه‌های اصلی همان شناسه‌ها را حفظ می‌کنند.
 const makeupSettings = $('makeupDaySettings').closest('.card');
-$('plan').appendChild(makeupSettings);
+$('plan').appendChild(makeupSettings);makeupSettings.hidden=true;
 const saveMakeupButton = document.createElement('button'); saveMakeupButton.className='btn'; saveMakeupButton.textContent='ذخیرهٔ تنظیمات جبرانی'; saveMakeupButton.onclick=saveSettings; makeupSettings.appendChild(saveMakeupButton);
 const makeupManagement = $('makeupList').parentElement.parentElement;
-$('plan').appendChild(makeupManagement);
+$('plan').appendChild(makeupManagement);makeupManagement.hidden=true;
 $('modeStatus').textContent = demoMode ? 'حالت آزمایشی' : 'حالت واقعی';
 
 $('modeHelp').textContent = demoMode ? 'دادهٔ نمونه در یک پایگاه‌دادهٔ جداگانه فعال است؛ دادهٔ واقعی تو دست‌نخورده مانده.' : 'پایگاه‌دادهٔ اصلی تو فعال است؛ دادهٔ آزمایشی جدا نگه‌داری می‌شود.';
@@ -2243,6 +2300,7 @@ document.addEventListener('click', async e => {
    await completeFinalBacklog(b.dataset.finalComplete);
    return;
   }
+  if (b.hasAttribute('data-save-makeup-day')) {await saveMakeupDay(Number(b.dataset.saveMakeupDay));return;}
   if (b.dataset.editSlot) await editSlot(b.dataset.editSlot);
   if (b.dataset.editResource) await editResource(b.dataset.editResource);
   if (b.dataset.delSlot) await deleteWithConfirm('slots', b.dataset.delSlot, 'این زنگ از برنامهٔ هفتگی حذف شود؟ سوابق موجود حفظ می‌شوند.');
@@ -2535,6 +2593,7 @@ if ($('focusCancel')) $('focusCancel').addEventListener('click', async () => {
    if (selectedCalendarDate < rgStart || selectedCalendarDate > localDate(rgEnd)) selectedCalendarDate = rgStart;
    monthCursor = new Date(selectedCalendarDate + 'T12:00:00');
    $('headerDate').textContent = dateLabel(localDate());
+   $('toolbarDate').textContent = dateLabel(localDate());
    $('dashboardDate').value = selectedDate;
    $('dashboardDate').addEventListener('change', async e => {
     if (e.target.value) {
