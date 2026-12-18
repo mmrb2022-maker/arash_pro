@@ -1,11 +1,12 @@
 /* ARASH PWA — نصب، آماده‌سازی آفلاین و به‌روزرسانی با تأیید کاربر */
 (() => {
  'use strict';
- const VERSION='2.4.1', $=id=>document.getElementById(id);
+ const VERSION='2.4.2', $=id=>document.getElementById(id);
  let registration=null, installPrompt=null, checking=false, applying=false, lastAuto=0, announced=false;
  const watched=new WeakSet(), watchedWorkers=new WeakSet();
  function text(id,value){const el=$(id);if(el)el.textContent=value;}
  function paintInstall(){
+  if(!$('pwaInstall'))return;
   const installed=matchMedia('(display-mode: standalone)').matches || navigator.standalone===true;
   text('pwaInstallStatus',installed?'برنامه در حالت مستقل باز شده است.':installPrompt?'آرش آمادهٔ نصب روی گوشی است.':'برای نصب در کروم، منوی سه‌نقطهٔ مرورگر ← «نصب برنامه» یا «افزودن به صفحهٔ اصلی» را بزن.');
   $('pwaInstall').hidden=installed;
@@ -91,7 +92,7 @@
   text('pwaVersion',VERSION);paintInstall();connection();paintOffline();
   try{const last=Number(localStorage.getItem('arash-last-update-check'));if(last)text('pwaLastCheck',new Date(last).toLocaleString('fa-IR'));}catch{}
   $('pwaCheck').onclick=()=>check(true);$('pwaApply').onclick=apply;
-  $('pwaInstall').onclick=async()=>{
+  if($('pwaInstall')) $('pwaInstall').onclick=async()=>{
    if(!installPrompt){text('pwaInstallStatus','در کروم اندروید: منوی سه‌نقطهٔ مرورگر ← «نصب برنامه» یا «افزودن به صفحهٔ اصلی». اگر این گزینه را نمی‌بینی، سایت را در کرومِ به‌روز باز کن و اجازه بده فایل‌های آفلاین کامل شوند.');return;}
    const prompt=installPrompt;installPrompt=null;await prompt.prompt();await prompt.userChoice;paintInstall();
   };

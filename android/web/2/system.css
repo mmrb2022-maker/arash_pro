@@ -1,0 +1,1057 @@
+/* ==========================================================================
+   ARASH Pro — system.css
+   لایهٔ «سیستم» که روی app.css سوار می‌شود و ۷۲ ایراد ثبت‌شده را می‌بندد.
+   قواعد این لایه بعد از app.css بارگذاری می‌شود، پس در نبرد کاسکید برنده است.
+   ترتیب بخش‌ها = ترتیب فهرست مشکلات (A → K).
+   تصمیم جلسه AR-01: «میز کار = منطقهٔ آرام»، جلوه فقط در مرکز تحلیل و
+   لحظهٔ ثبت نهایی. صفر تغییر داده: این فایل هیچ ساختار ذخیره‌سازی را لمس نمی‌کند.
+   ========================================================================== */
+
+/* ---------- ۰) توکن‌های یکتا: یک منبع حقیقت برای رنگ، فاصله، شعاع، سایه ---------- */
+:root{
+  /* فاصله — ریتم ۴ پیکسلی */
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px; --sp-6:32px; --sp-7:48px;
+
+  /* تایپ — ۷ پله، کف ۱۲px (هیچ متنی زیر ۱۲px) */
+  --fs-1:12px; --fs-2:13px; --fs-3:15px; --fs-4:17px; --fs-5:20px; --fs-6:24px; --fs-7:30px;
+  --lh-1:1.7; --lh-2:1.55; --lh-3:1.3;
+
+  /* شعاع — ۴ پله */
+  --r-1:10px; --r-2:14px; --r-3:20px; --r-pill:999px;
+
+  /* سایه — ۳ پلهٔ معنادار، نه ۳۴ سایهٔ تصادفی */
+  --sh-1:0 1px 2px rgba(16,10,28,.10);
+  --sh-2:0 6px 18px rgba(16,10,28,.12);
+  --sh-3:0 16px 40px rgba(16,10,28,.18);
+
+  /* حرکت */
+  --dur-1:120ms; --dur-2:200ms; --ease:cubic-bezier(.22,.61,.36,1);
+
+  /* هدف لمسی */
+  --tap:44px;
+
+  /* سطح‌ها — منطقهٔ آرام */
+  --calm-surface:#ffffff;
+  --calm-surface-2:#f7f5fb;
+}
+
+html[data-theme="dark"]{
+  --calm-surface:#1a1526;
+  --calm-surface-2:#211a30;
+  --sh-1:0 1px 2px rgba(0,0,0,.45);
+  --sh-2:0 6px 18px rgba(0,0,0,.38);
+  --sh-3:0 16px 40px rgba(0,0,0,.5);
+}
+
+/* ---------- ۱) تایپوگرافی: یک مقیاس، کف ۱۲px  (C2, C3, C9) ---------- */
+html body{
+  font-size:var(--fs-3);
+  line-height:var(--lh-1);
+  font-variant-numeric:tabular-nums;
+  text-rendering:optimizeLegibility;
+}
+
+body .muted,
+body small,
+body .card small,
+body .sub,
+body .chart-sub,
+body .charts-note,
+body .chart-meta,
+body .chart-legend,
+body .heat-legend,
+body .planned-legend,
+body .tag,
+body .today,
+body .eyebrow,
+body .charts-kicker,
+body .workspace-chip,
+body .chart-bar-value,
+body .chart-svg text,
+body .chart-goal-label,
+body .charts-footnote,
+body footer{
+  font-size:var(--fs-1)!important;
+  line-height:var(--lh-2)!important;
+  letter-spacing:0!important;
+  font-family:inherit!important;
+}
+
+body .card h2{font-size:var(--fs-4)!important;line-height:var(--lh-3)!important;letter-spacing:0}
+body .card h3{font-size:var(--fs-3)!important;line-height:var(--lh-3)!important}
+body h1{font-size:var(--fs-5)!important;line-height:var(--lh-3)!important}
+body .btn{font-size:var(--fs-2)!important}
+body input,body select,body textarea{font-size:var(--fs-3)!important;min-height:var(--tap)}
+body .field label{font-size:var(--fs-2)!important}
+body .pill{font-size:var(--fs-1)!important}
+
+/* اعداد فارسی خوانا: بدون فاصلهٔ حرفی، با تراز جدولی */
+body .part-time,
+body .chart-big,
+body .stats b,
+body .chart-status b,
+body .num,
+body .time{
+  font-variant-numeric:tabular-nums;
+  font-feature-settings:"tnum" 1;
+  letter-spacing:0!important;
+}
+
+/* (C9) کارت‌های خلاصه هم‌تراز: برچسب دوخطی جای عدد را نمی‌خورد */
+.today-summary .stats{display:flex;flex-direction:column;justify-content:flex-start;gap:2px;min-height:84px}
+.today-summary .stats b{font-size:var(--fs-5)!important;line-height:1.15}
+.today-summary .stats .muted{display:block;min-height:2.9em}
+
+/* (C8) آمیزهٔ فارسی/لاتین: هر رشتهٔ لاتین در بافت فارسی، هم‌خانوادهٔ متن */
+body *:not(input):not(textarea){unicode-bidi:plaintext}
+
+/* ---------- ۲) هدر: از ۲۶٪ پردهٔ اول به ۱۲٪  (E5, E6, E7, E10) ---------- */
+.hero{
+  min-height:0!important;
+  padding:var(--sp-3) var(--sp-4) var(--sp-3)!important;
+  border-radius:0 0 var(--r-3) var(--r-3)!important;
+  background:linear-gradient(118deg,#5d3fa6,#3a2470 62%,#2b1957)!important;
+  box-shadow:var(--sh-1)!important;
+}
+html[data-theme="dark"] .hero{
+  background:linear-gradient(118deg,#241536,#1a1029 62%,#2c1a47)!important;
+}
+.hero:before,.hero:after{display:none!important} /* (E10) کمان‌های تزئینی در تم روشن شبیه خراش بودند */
+
+.brand-lockup{display:flex;align-items:center;gap:var(--sp-3);justify-content:flex-start}
+.brand-mark{width:34px!important;height:34px!important;filter:none!important}
+.brand{font-size:var(--fs-5)!important;letter-spacing:2px!important;text-align:start!important;background:none!important;-webkit-text-fill-color:currentColor!important;color:#fff!important}
+.tag{display:none!important}                 /* (E6) لایهٔ سوم عنوان حذف شد */
+.hero-foot{display:none!important}
+.today{text-align:start!important;margin:2px 0 0!important;font-size:var(--fs-1)!important;opacity:.86}
+.workspace-chip{margin:0!important;padding:4px 10px!important;font-size:var(--fs-1)!important;letter-spacing:0!important;border-radius:var(--r-pill)!important}
+.hero-menu{top:50%!important;transform:translateY(-50%);right:var(--sp-3)!important;width:var(--tap)!important;height:var(--tap)!important;border-radius:var(--r-1)!important;background:rgba(255,255,255,.14)!important;border:1px solid rgba(255,255,255,.22)!important;box-shadow:none!important}
+.theme-quick{top:50%!important;transform:translateY(-50%);left:var(--sp-3)!important;width:var(--tap)!important;height:var(--tap)!important;border-radius:var(--r-1)!important}
+.hero .brand-type{display:flex;flex-direction:column;gap:0}
+
+/* (E7) چیپ «امروز» سرگردان: از جریان کارت بیرون و هم‌تراز تیتر */
+.dashboard-topline{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--sp-3);margin:0 0 var(--sp-3)!important}
+.dashboard-topline .today-mark{align-self:flex-start;margin:0!important;flex:0 0 auto}
+.dashboard-topline h1{margin:2px 0 2px!important}
+
+/* ---------- ۳) نوارها: بلور فقط هدر و نوار پایین  (E3, B3, B7) ---------- */
+.nav,.scroll-toolbar,.bottom-nav,.menu-scrim,.more-sheet,.sheet-handle{
+  backdrop-filter:blur(14px) saturate(120%)!important;
+  -webkit-backdrop-filter:blur(14px) saturate(120%)!important;
+}
+/* هر سطح دیگری: بلور صفر (۲۲ لایهٔ بلور → ۳) */
+body .card,body .item,body .stats,body .chart-card,body .btn,body .pill,
+body .menu-grid button,body .settings-row,body .focus-bar,body .seg,
+body .dashboard-progress,body .mini-progress-card,body .range-switch{
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+
+/* (B3) هدر چسبانِ شفاف: حالا فقط نوار باریک و مات، محتوا از پشتش رد نمی‌شود */
+.scroll-toolbar{
+  background:rgba(18,12,30,.94)!important;
+  border-bottom:1px solid rgba(255,255,255,.08)!important;
+  padding:var(--sp-2) var(--sp-3)!important;
+}
+html[data-theme="light"] .scroll-toolbar{background:rgba(255,255,255,.96)!important;border-bottom:1px solid #e6dff0!important;color:#3b2a63}
+.scroll-toolbar .toolbar-mark{opacity:.55}
+
+/* (B7) نوار پایین: لایهٔ ناوبری، نه یک کارت هم‌وزن محتوا */
+.bottom-nav{
+  border-radius:var(--r-3)!important;
+  border:1px solid rgba(255,255,255,.10)!important;
+  background:rgba(20,14,32,.92)!important;
+  box-shadow:var(--sh-2)!important;
+  height:64px!important;
+}
+html[data-theme="light"] .bottom-nav{
+  background:rgba(255,255,255,.97)!important;
+  border:1px solid #e4dcf0!important;
+  box-shadow:0 -2px 16px rgba(40,26,70,.10)!important;
+}
+html[data-theme="light"] .bottom-nav button{color:#5b5170!important}
+html[data-theme="light"] .bottom-nav button.active{background:var(--lav)!important;color:#3a2668!important}
+html[data-theme="light"] .bottom-nav button.active span{color:#5b3ea0!important;text-shadow:none!important}
+.bottom-nav button{height:100%!important;min-height:var(--tap)!important;transition:background var(--dur-1) var(--ease),color var(--dur-1) var(--ease)!important}
+.bottom-nav button.active{background:rgba(154,125,202,.20)!important;box-shadow:none!important;text-shadow:none!important}
+
+/* ---------- ۴) کارت‌ها: منطقهٔ آرام  (E2, E4, B7, E8) ---------- */
+body .card{
+  border-radius:var(--r-2)!important;
+  padding:var(--sp-4)!important;
+  margin-bottom:var(--sp-3)!important;
+  box-shadow:var(--sh-1)!important;
+  border:1px solid var(--line)!important;
+  background:var(--calm-surface)!important;
+}
+html[data-theme="dark"] body .card{background:#191325!important}
+body .card h2:before{
+  width:3px!important;height:16px!important;
+  border-radius:var(--r-pill)!important;
+  background:var(--p)!important;              /* گرادیان تیتر حذف شد */
+}
+/* کارت تودرتو: بدون عمق سوم (E8) */
+body .card .card{
+  box-shadow:none!important;
+  border:1px solid var(--line)!important;
+  background:var(--calm-surface-2)!important;
+  padding:var(--sp-3)!important;
+  border-radius:var(--r-1)!important;
+}
+body .item{border-radius:var(--r-1)!important;box-shadow:none!important}
+body .stats{border-radius:var(--r-1)!important;background:var(--calm-surface-2)!important}
+
+/* (E2) سایه‌های اضافی: صفر در میز کار، فقط ۳ سطح در کل برنامه */
+body .menu-grid button,body .settings-row,body .daybtn,body .weekstrip button,
+body .subnav button,body .nav button,body .pill,body .part-row,body .focus-bar{
+  box-shadow:none!important;
+}
+body .nav button.active{background:var(--p)!important;box-shadow:none!important}
+
+/* گرادیان: فقط جایز در مرکز تحلیل و ثبت نهایی (تصمیم مصوبهٔ ۲) */
+body .chart-card{
+  background:linear-gradient(150deg,rgba(46,33,66,.92),rgba(24,18,36,.95))!important;
+  border:1px solid rgba(217,201,245,.14)!important;
+  border-radius:var(--r-2)!important;
+  box-shadow:var(--sh-2)!important;
+}
+html[data-theme="light"] body .chart-card{
+  background:linear-gradient(150deg,#ffffff,#f6f2fd)!important;
+  border:1px solid #e6dcf4!important;
+}
+body .finalize-btn{
+  background:linear-gradient(135deg,#7a56c9,#4b2f92)!important;
+  box-shadow:var(--sh-2)!important;
+}
+
+/* ---------- ۵) دکمه‌ها و کنترل‌ها: ۴۴px، سه ارتفاع نه  (D1,D2,D3,D4,D5,D6,D7) ---------- */
+body button,body .btn,body [role="button"]{
+  min-height:var(--tap);
+  touch-action:manipulation;
+}
+body .btn{
+  min-height:var(--tap)!important;
+  padding:0 var(--sp-4)!important;
+  border-radius:var(--r-1)!important;
+  display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-2);
+  transition:background var(--dur-1) var(--ease),border-color var(--dur-1) var(--ease),transform var(--dur-1) var(--ease)!important;
+}
+body .btn.sm{min-height:var(--tap)!important;padding:0 var(--sp-3)!important;font-size:var(--fs-2)!important}
+body .btn:active{transform:translateY(1px) scale(.99)}   /* (D6) بازخورد لمسی */
+body .btn.alt{background:var(--calm-surface-2)!important;color:var(--pd)!important;border:1px solid var(--line)!important}
+
+/* (D3) «حذف» دیگر هم‌وزن «ویرایش» نیست: شبح، آیکن‌دار، جدا در انتها */
+body .btn.red{
+  background:transparent!important;color:#c0414b!important;
+  border:1px solid rgba(192,65,75,.32)!important;
+  font-weight:600!important;
+}
+html[data-theme="dark"] body .btn.red{color:#ff9aa4!important;border-color:rgba(255,154,164,.32)!important}
+body .btn.red::before{content:none;font-size:var(--fs-2);line-height:1}
+body .actions{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
+body .actions .btn.red{margin-inline-start:auto}       /* فاصلهٔ بصری از عمل اصلی */
+body .part-actions{display:flex;gap:var(--sp-2);align-items:center;flex-wrap:wrap}
+
+/* (D4) لبه‌های نامنظم: دکمه‌های یک ردیف هم‌عرض می‌شوند */
+body .actions .btn{min-width:96px}
+body .part-actions .btn{min-width:84px}
+
+/* (D5) input[type=time|date|number] بومی: قاب و ارتفاع یکسان با بقیه */
+body input[type="time"],body input[type="date"],body input[type="number"],body select{
+  min-height:var(--tap)!important;
+  padding:0 var(--sp-3)!important;
+  border-radius:var(--r-1)!important;
+  border:1px solid var(--line)!important;
+  background:var(--calm-surface-2)!important;
+  color:var(--ink)!important;
+  display:flex;align-items:center;
+}
+body input[type="time"]::-webkit-calendar-picker-indicator,
+body input[type="date"]::-webkit-calendar-picker-indicator{
+  filter:none;cursor:pointer;min-width:22px;min-height:22px;opacity:.75;
+}
+html[data-theme="dark"] body input[type="time"]::-webkit-calendar-picker-indicator,
+html[data-theme="dark"] body input[type="date"]::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.8}
+
+/* لایهٔ نمایش فارسی برای فیلد تاریخ و عدد (C4, C5) */
+.fa-echo{
+  display:block;font-size:var(--fs-1);color:var(--muted);
+  margin-top:var(--sp-1);font-variant-numeric:tabular-nums;
+}
+.num-shell{position:relative;display:block}
+.num-echo{
+  position:absolute;inset-inline-start:var(--sp-3);top:50%;transform:translateY(-50%);
+  font-size:var(--fs-3);color:var(--ink);pointer-events:none;
+  font-variant-numeric:tabular-nums;opacity:0;transition:opacity var(--dur-1) var(--ease);
+}
+.num-shell.persian-idle .num-echo{opacity:1}
+.num-shell.persian-idle input{color:transparent!important;caret-color:transparent}
+
+/* (D7) سگمنت بازه: ۴۴px */
+body .range-switch button,body .seg-btn,body .subnav button{
+  min-height:var(--tap)!important;padding:0 var(--sp-3)!important;
+  border-radius:var(--r-1)!important;font-size:var(--fs-2)!important;
+}
+body .range-switch{padding:3px!important;border-radius:var(--r-1)!important}
+body .range-switch button.active{background:var(--lav)!important;color:var(--pd)!important;box-shadow:none!important}
+
+/* (D2) ارتفاع‌ها: هر کنترل لمسی ۴۴px، بدون استثنا */
+body .nav button{min-height:var(--tap)!important;padding:0 var(--sp-3)!important;border-radius:var(--r-1)!important;font-size:var(--fs-2)!important}
+body .settings-row{min-height:64px!important}
+body .daybtn{min-height:var(--tap)!important}
+body .theme-quick,body .hero-menu,body .toolbar-menu,body #closeMenu,body #closeMore{min-width:var(--tap);min-height:var(--tap)}
+
+/* ---------- ۶) اسکرول و ناوبری  (B1, B2, B5, B6, B8) ---------- */
+html{scroll-behavior:auto!important}          /* (B2) پرش برنامه‌ریزی‌شده، نه اسکرول کند */
+body *{transition-property:background-color,border-color,color,opacity,transform,box-shadow!important} /* (B5) بدون transition:all */
+body .page.active{animation:none!important}   /* (B5) بدون pageIn روی هر تعویض */
+
+/* (B6) دکمهٔ برگشت به بالا */
+#toTop{
+  position:fixed;z-index:75;inset-inline-start:14px;
+  bottom:calc(84px + env(safe-area-inset-bottom));
+  width:var(--tap);height:var(--tap);border-radius:var(--r-pill);
+  display:grid;place-items:center;font-size:18px;
+  background:var(--calm-surface);color:var(--pd);
+  border:1px solid var(--line);box-shadow:var(--sh-2);
+  opacity:0;pointer-events:none;transform:translateY(8px);
+  transition:opacity var(--dur-2) var(--ease),transform var(--dur-2) var(--ease);
+}
+#toTop.show{opacity:1;pointer-events:auto;transform:none}
+body.timer-active #toTop{bottom:calc(84px + 96px + env(safe-area-inset-bottom))}
+
+/* (B8) صفحه‌های بلند: فهرست درون‌صفحه‌ای چسبان */
+.page-toc{
+  position:sticky;top:44px;z-index:14;
+  display:flex;gap:var(--sp-2);overflow-x:auto;
+  padding:var(--sp-2) 0;margin:0 0 var(--sp-2);
+  background:var(--bg);
+  scrollbar-width:none;white-space:nowrap;
+  border-bottom:1px solid var(--line);
+}
+.page-toc::-webkit-scrollbar{display:none}
+.page-toc a,.page-toc button{
+  flex:0 0 auto;min-height:38px;padding:0 var(--sp-3);
+  border-radius:var(--r-pill);border:1px solid var(--line);
+  background:var(--calm-surface);color:var(--muted);
+  font-size:var(--fs-1);display:inline-flex;align-items:center;
+}
+.page-toc a.active{color:var(--pd);border-color:var(--p);font-weight:700}
+
+/* ---------- ۷) بازخورد: توست، دیالوگ، شیت  (A1, A2, A3, A4, A5) ---------- */
+#toastHost{
+  position:fixed;z-index:200;inset-inline:0;bottom:calc(96px + env(safe-area-inset-bottom));
+  display:flex;flex-direction:column;align-items:center;gap:var(--sp-2);pointer-events:none;padding:0 var(--sp-4);
+}
+.toast{
+  display:flex;align-items:center;gap:var(--sp-2);
+  max-width:min(420px,92vw);min-height:48px;padding:var(--sp-2) var(--sp-4);
+  border-radius:var(--r-pill);
+  background:rgba(24,17,37,.96);color:#fff;
+  box-shadow:var(--sh-3);border:1px solid rgba(255,255,255,.14);
+  font-size:var(--fs-2);line-height:var(--lh-2);
+  pointer-events:auto;animation:toastIn var(--dur-2) var(--ease);
+}
+.toast i{font-style:normal;font-size:var(--fs-3);line-height:1}
+.toast.ok{border-color:rgba(120,220,170,.45)}
+.toast.warn{background:rgba(72,50,12,.97);border-color:rgba(255,196,110,.45)}
+.toast.err{background:rgba(72,22,30,.97);border-color:rgba(255,150,160,.45)}
+.toast.leaving{animation:toastOut var(--dur-2) var(--ease) forwards}
+@keyframes toastIn{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes toastOut{to{opacity:0;transform:translateY(8px) scale(.98)}}
+
+dialog.sheet{
+  border:0;padding:0;border-radius:var(--r-3);
+  width:min(430px,94vw);
+  background:var(--calm-surface);color:var(--ink);
+  box-shadow:var(--sh-3);
+}
+dialog.sheet::backdrop{background:rgba(10,6,18,.55);backdrop-filter:blur(2px)}
+dialog.sheet .dlg-head{padding:var(--sp-4) var(--sp-4) 0}
+dialog.sheet .dlg-title{font-size:var(--fs-4);font-weight:700;color:var(--pd);margin:0 0 var(--sp-1)}
+dialog.sheet .dlg-msg{font-size:var(--fs-2);color:var(--muted);line-height:var(--lh-1);margin:0 0 var(--sp-3);white-space:pre-line}
+dialog.sheet .dlg-body{padding:0 var(--sp-4)}
+dialog.sheet .dlg-foot{display:flex;gap:var(--sp-2);padding:var(--sp-3) var(--sp-4) var(--sp-4);justify-content:flex-end}
+dialog.sheet .dlg-foot .btn{min-width:96px}
+dialog.sheet .dlg-foot .btn.primary{background:var(--p)!important;color:#fff!important;border:0!important}
+dialog.sheet .dlg-foot .btn.danger{background:#b9343f!important;color:#fff!important;border:0!important}
+dialog.sheet .dlg-foot .btn.danger::before{content:""}
+dialog.sheet input, dialog.sheet select{
+  width:100%;min-height:var(--tap);border-radius:var(--r-1);
+  border:1px solid var(--line);background:var(--calm-surface-2);color:var(--ink);padding:0 var(--sp-3);
+  font-size:var(--fs-3);
+}
+dialog.sheet .field-hint{font-size:var(--fs-1);color:var(--muted);margin:var(--sp-1) 0 0}
+dialog.sheet .dlg-error{font-size:var(--fs-1);color:#c0414b;min-height:1.4em;margin:var(--sp-1) 0 0}
+dialog.sheet .chips{display:flex;gap:var(--sp-2);flex-wrap:wrap;margin:var(--sp-2) 0 0}
+dialog.sheet .chips button{min-height:36px;padding:0 var(--sp-3);border-radius:var(--r-pill);border:1px solid var(--line);background:var(--calm-surface-2);color:var(--muted);font-size:var(--fs-1)}
+
+/* (A5) اسکلت بارگذاری */
+.skeleton{position:relative;overflow:hidden;background:var(--calm-surface-2);border-radius:var(--r-1);min-height:14px}
+.skeleton::after{
+  content:"";position:absolute;inset:0;transform:translateX(-100%);
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.18),transparent);
+  animation:sk 1.2s infinite;
+}
+@keyframes sk{to{transform:translateX(100%)}}
+body[aria-busy="true"] .page.active{opacity:.55}
+
+/* ---------- ۸) گرافیک و آیکن  (E1, E9, E11, F3) ---------- */
+/* (E1) سیستم آیکن: هر آیکن یونیکد به یک SVG یکسان با قالب ۲۴px */
+.ico{width:20px;height:20px;display:inline-block;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ico-lg{width:24px;height:24px}
+body .menu-grid button i, body .bottom-nav button span, body .more-grid button span, body .settings-icon{
+  display:inline-flex;align-items:center;justify-content:center;
+  font-style:normal;font-size:0!important;color:inherit;
+}
+body .menu-grid button i svg,body .bottom-nav button span svg,body .more-grid button span svg,body .settings-icon svg{width:22px;height:22px}
+
+/* (E9) تم روشن: هدر و نوار پایین روشن، بدون جزیرهٔ بنفش تیره */
+html[data-theme="light"] .hero{
+  background:linear-gradient(118deg,#6a49bd,#4a2f8e 70%,#3d2679)!important;
+}
+html[data-theme="light"] .theme-quick{color:#3a2668!important;background:rgba(255,255,255,.22)!important}
+
+/* (E11) زیرنویس تکراری نمودارها: عنوان تک‌خطی */
+.chart-card h3{font-size:var(--fs-2)!important;letter-spacing:0}
+.chart-sub:empty{display:none}
+
+/* (F3) هدر روز دیگر شبیه دکمه نیست */
+.daybtn{background:var(--calm-surface)!important;border:1px solid var(--line)!important;box-shadow:none!important;border-radius:var(--r-1)!important}
+.daybtn.active{background:var(--p)!important;color:#fff!important;border-color:transparent!important}
+
+/* ---------- ۹) نمودارها: خوانایی و ترتیب خواندن  (C1, F1, F2, H8) ---------- */
+.chart-ring{width:104px!important;height:104px!important;flex-basis:104px!important}
+.chart-ring b{font-size:var(--fs-5)!important;font-weight:800}
+.chart-ring small{font-size:var(--fs-1)!important}
+.chart-big{font-size:var(--fs-6)!important;font-weight:800}
+
+/* (F1) ردیف نمودار: برچسب راست، نوار میانه، عدد چپ — در مسیر خواندن فارسی */
+.chart-bar-row{
+  display:grid!important;
+  grid-template-columns:1fr 92px!important;
+  grid-template-areas:"label value" "track track";
+  row-gap:6px!important;
+  direction:rtl;
+  font-size:var(--fs-2)!important;
+  padding:var(--sp-1) 0;
+}
+.chart-bar-label{grid-area:label;font-size:var(--fs-2)!important;color:var(--ink)!important}
+.chart-bar-value{grid-area:value;text-align:end!important;font-size:var(--fs-2)!important;color:var(--muted)!important;font-weight:700}
+.chart-bar-track{grid-area:track;height:8px!important;background:var(--calm-surface-2)!important;border:0!important}
+.chart-bar-fill{background:var(--p)!important;box-shadow:none!important}
+
+/* (F2) ردیف‌های خالی صفحهٔ برنامه: فشرده و خوانا */
+.part-row{font-size:var(--fs-2)!important;border-radius:var(--r-1)!important;padding:var(--sp-2)!important}
+.part-row .part-time{font-size:var(--fs-2)!important}
+
+/* (H8) جایگزین متنی نمودار: جزئیات بازشدنی زیر هر نمودار */
+.chart-details{margin-top:var(--sp-2)}
+.chart-details summary{
+  cursor:pointer;font-size:var(--fs-1);color:var(--muted);
+  min-height:36px;display:flex;align-items:center;gap:var(--sp-1);
+}
+.chart-details summary::marker{content:""}
+.chart-details table{min-width:0;font-size:var(--fs-1);margin-top:var(--sp-1)}
+.chart-details th,.chart-details td{padding:4px 6px}
+
+/* ---------- ۱۰) چیدمان، فاصله، حالت خالی  (F4, F5, F6) ---------- */
+body main{padding:var(--sp-3) var(--sp-3) var(--sp-7)!important}
+body .grid{gap:var(--sp-3)!important}
+body .field{margin:var(--sp-3) 0!important;gap:var(--sp-1)!important}
+body .field label{color:var(--muted)!important;font-weight:600}
+/* (F4) برچسب‌های تنظیمات جبرانی: هم‌ترازِ بالا، بدون جابه‌جایی */
+#makeupDaySettings .field,#makeupDaySettings label{align-items:flex-start}
+#makeupDaySettings .field label{min-height:2.9em;display:flex;align-items:flex-end}
+
+/* (F6) حالت خالی با اقدام */
+.empty-card{
+  border:1px dashed var(--line);border-radius:var(--r-2);
+  padding:var(--sp-5) var(--sp-4);text-align:center;color:var(--muted);
+  display:flex;flex-direction:column;align-items:center;gap:var(--sp-2);
+}
+.empty-card .empty-ico{font-size:var(--fs-6);line-height:1;opacity:.75}
+.empty-card b{color:var(--ink);font-size:var(--fs-3)}
+.empty-card p{margin:0;font-size:var(--fs-2);max-width:34ch}
+
+/* ---------- ۱۱) دسترسپذیری  (G1, G2, G4) ---------- */
+/* (G1) کنتراست متن‌های ریز */
+html[data-theme="light"]{--muted:#4f4761}
+html[data-theme="light"] .eyebrow,html[data-theme="light"] .charts-kicker{color:#4a3f63!important}
+html[data-theme="dark"]{--muted:#b3a9c6}
+html[data-theme="dark"] .muted,html[data-theme="dark"] small{color:#b3a9c6}
+
+/* (G2) حلقهٔ فوکوس با فاصله، روی هر کنترل */
+body :focus-visible{
+  outline:2px solid var(--p);
+  outline-offset:3px;
+  border-radius:var(--r-1);
+}
+body .btn:focus-visible,body button:focus-visible{outline-offset:3px}
+
+/* (G4) احترام به کاهش حرکت */
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{
+    animation-duration:.001ms!important;
+    animation-iteration-count:1!important;
+    transition-duration:.001ms!important;
+    scroll-behavior:auto!important;
+  }
+}
+html[data-motion="calm"] *,html[data-motion="calm"] *::before,html[data-motion="calm"] *::after{
+  animation-duration:.001ms!important;transition-duration:.001ms!important;
+}
+
+/* ---------- ۱۲) جاهای تازه: بنر، کارت پیشنهاد، جشن، اشتراک ---------- */
+.notice{
+  display:flex;gap:var(--sp-3);align-items:flex-start;
+  padding:var(--sp-3) var(--sp-4);border-radius:var(--r-2);
+  border:1px solid var(--line);background:var(--calm-surface);
+  margin:0 0 var(--sp-3);
+}
+.notice .n-ico{font-size:var(--fs-4);line-height:1.2}
+.notice b{display:block;font-size:var(--fs-3);margin-bottom:2px}
+.notice p{margin:0;font-size:var(--fs-2);color:var(--muted);line-height:var(--lh-1)}
+.notice .n-actions{display:flex;gap:var(--sp-2);margin-top:var(--sp-2);flex-wrap:wrap}
+.notice.warn{border-color:rgba(200,140,40,.45);background:rgba(200,140,40,.08)}
+.notice.info{border-color:rgba(110,140,220,.4);background:rgba(110,140,220,.08)}
+.notice.ok{border-color:rgba(60,170,120,.4);background:rgba(60,170,120,.08)}
+
+.suggest-card{border:1px solid var(--line);border-radius:var(--r-2);background:var(--calm-surface);padding:var(--sp-4);margin-bottom:var(--sp-3)}
+.suggest-card h2{font-size:var(--fs-4)!important;margin:0 0 var(--sp-2)!important}
+.suggest-list{display:flex;flex-direction:column;gap:var(--sp-2);margin-top:var(--sp-2)}
+.suggest-row{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-2) 0;border-bottom:1px solid var(--line)}
+.suggest-row:last-child{border-bottom:0}
+.suggest-row .s-main{flex:1;min-width:0}
+.suggest-row b{font-size:var(--fs-2);display:block}
+.suggest-row small{font-size:var(--fs-1);color:var(--muted)}
+
+/* جشن پایان روز — تنها جای درخشش در میز کار، فقط لحظهٔ ثبت نهایی */
+#celebrate{
+  position:fixed;inset:0;z-index:210;display:grid;place-items:center;
+  pointer-events:none;opacity:0;transition:opacity var(--dur-2) var(--ease);
+}
+#celebrate.show{opacity:1}
+#celebrate .cel-card{
+  pointer-events:auto;background:var(--calm-surface);color:var(--ink);
+  border-radius:var(--r-3);padding:var(--sp-5);text-align:center;
+  box-shadow:var(--sh-3);max-width:min(340px,88vw);
+  transform:scale(.94);transition:transform var(--dur-2) var(--ease);
+}
+#celebrate.show .cel-card{transform:none}
+#celebrate .cel-ico{font-size:44px;line-height:1}
+#celebrate b{display:block;font-size:var(--fs-5);margin:var(--sp-2) 0 var(--sp-1)}
+#celebrate p{margin:0 0 var(--sp-3);font-size:var(--fs-2);color:var(--muted)}
+.cel-spark{position:fixed;width:7px;height:7px;border-radius:2px;background:var(--p);opacity:0}
+
+/* ---------- ۱۳) پذیرش آیین‌نامه: تقویم، روزهای گذشته، پشتیبان ---------- */
+/* (J1) هشدار روز ناقص فقط برای ۷ روز اخیر */
+.cal-amber-dim{opacity:.55}
+/* (J2) روز گذشتهٔ دارای سابقه قابل باز شدن است */
+.daybtn.locked{opacity:.45;pointer-events:none}
+
+/* (H7) کارت رمز پشتیبان */
+.backup-warn{border-color:rgba(200,140,40,.45)!important;background:rgba(200,140,40,.07)!important}
+
+/* ---------- ۱۴) چاپ: برگهٔ تمیز هفتگی  (K3) ---------- */
+@media print{
+  .hero,.nav,.bottom-nav,.scroll-toolbar,#toTop,#toastHost,.more-sheet,.menu-scrim,footer,.page-toc{display:none!important}
+  body{background:#fff!important;color:#000!important;padding:0!important}
+  body .card{box-shadow:none!important;border:1px solid #ddd!important;break-inside:avoid}
+  .page{display:none!important}
+  .page.active{display:block!important}
+  .chart-card{background:#fff!important;border:1px solid #ddd!important}
+  .chart-bar-fill{background:#4b2f92!important}
+  a[href]::after{content:""}
+}
+
+/* ---------- ۱۵) پوسته‌های تازه در تنظیمات ---------- */
+.sys-row{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);padding:var(--sp-3) 0;border-bottom:1px solid var(--line)}
+.sys-row:last-child{border-bottom:0}
+.sys-row b{font-size:var(--fs-3);display:block}
+.sys-row small{font-size:var(--fs-1);color:var(--muted);display:block;margin-top:2px}
+.sys-row .btn{flex:0 0 auto}
+.swatches{display:flex;gap:var(--sp-2);flex-wrap:wrap;margin-top:var(--sp-2)}
+.swatch{width:44px;height:44px;border-radius:var(--r-1);border:2px solid transparent;position:relative}
+.swatch[aria-pressed="true"]{border-color:var(--ink)}
+.swatch::after{content:attr(data-name);position:absolute;inset-inline:-4px;top:46px;font-size:10px;color:var(--muted);text-align:center}
+
+/* گونهٔ فصلی (J4) */
+html[data-accent="arash"]{--p:#6a45b8}
+html[data-accent="sabz"]{--p:#2f7d63}
+html[data-accent="narenj"]{--p:#a75f16}
+html[data-accent="abi"]{--p:#2f5f96}
+html[data-accent="arash"] .hero{background:linear-gradient(118deg,#5d3fa6,#3a2470 62%,#2b1957)!important}
+html[data-accent="sabz"] .hero{background:linear-gradient(118deg,#27705a,#1a5041 62%,#154436)!important}
+html[data-accent="narenj"] .hero{background:linear-gradient(118deg,#a05b16,#7d4410 62%,#65370c)!important}
+html[data-accent="abi"] .hero{background:linear-gradient(118deg,#2b5589,#1e3f68 62%,#182f4f)!important}
+
+/* ═══════════════════════════════════════════════════════════════
+   ۱۶) اصلاحات پاس دوم — چیدمان هدر، حلقه‌های میز کار، اعداد
+   ═══════════════════════════════════════════════════════════════ */
+
+/* هدر: شبکهٔ دو ردیفه، بدون همپوشانی (E5, E6, E7) */
+.hero{
+  display:grid!important;
+  grid-template-columns:auto 1fr auto auto!important;
+  grid-template-areas:"brand date theme menu" "chip chip theme menu";
+  align-items:center!important;
+  column-gap:var(--sp-3)!important;
+  row-gap:var(--sp-1)!important;
+  padding:var(--sp-3) var(--sp-4)!important;
+  min-height:0!important;
+}
+.hero .brand-lockup{grid-area:brand}
+.hero #headerDate{grid-area:date;text-align:end;margin:0!important;font-size:var(--fs-1)!important;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero .workspace-chip{grid-area:chip;justify-self:start;margin:0!important}
+.hero .theme-quick{grid-area:theme;position:static!important;transform:none!important;inset:auto!important}
+.hero .hero-menu{grid-area:menu;position:static!important;transform:none!important;inset:auto!important}
+.hero .hero-foot{display:none!important}
+.hero .brand{font-size:var(--fs-4)!important}
+.hero .brand-mark{width:30px!important;height:30px!important}
+
+/* حلقه‌های میز کار: عدد درشت، برچسب خوانا (C1, C3, C9) */
+.mini-progress-card{
+  display:flex!important;align-items:center;gap:var(--sp-3)!important;
+  padding:var(--sp-3) var(--sp-4)!important;border-radius:var(--r-2)!important;
+  background:var(--calm-surface)!important;border:1px solid var(--line)!important;
+  box-shadow:none!important;margin:0 0 var(--sp-2)!important;
+}
+.mini-progress-ring{width:76px!important;height:76px!important;flex:0 0 76px!important}
+.mini-progress-ring b,.mini-progress-ring span{
+  font-size:var(--fs-3)!important;font-weight:800!important;
+  font-variant-numeric:tabular-nums;line-height:1.1;
+}
+.mini-progress-card .mini-progress-body{flex:1;min-width:0}
+.mini-progress-card b{font-size:var(--fs-3)!important;display:block;margin-bottom:2px}
+.mini-progress-card small{font-size:var(--fs-1)!important;color:var(--muted)!important;line-height:var(--lh-2)}
+
+/* برچسب‌های نوار پایین: کف ۱۲px (C3) */
+.bottom-nav button small{font-size:var(--fs-1)!important;line-height:1.4!important}
+.bottom-nav button span svg{width:22px;height:22px}
+
+/* کارت خلاصه: عدد درشت و راست‌چین، برچسب زیرش */
+.today-summary .stats{position:relative;overflow:hidden;border:1px solid var(--line)!important}
+.today-summary .stats b{font-size:var(--fs-6)!important;color:var(--pd)!important;line-height:1.1!important}
+.today-summary .stats .muted{font-size:var(--fs-1)!important;color:var(--muted)!important}
+
+/* فیلد تاریخ: متن لاتین پنهان، تاریخ شمسی روی خود فیلد (C4) */
+.date-shell{position:relative;display:block}
+.date-shell.persian-idle input[type="date"]{color:transparent!important}
+.date-shell .date-overlay{
+  position:absolute;inset-inline-start:var(--sp-3);top:50%;transform:translateY(-50%);
+  font-size:var(--fs-2);color:var(--ink);pointer-events:none;white-space:nowrap;
+  max-width:calc(100% - 40px);overflow:hidden;text-overflow:ellipsis;
+}
+.date-shell.persian-idle .date-overlay{display:block}
+.date-shell .date-overlay{display:none}
+
+/* پاس سوم */
+.chart-card{min-height:0!important}
+.chart-details:empty{display:none}
+.chart-ring.na b{font-size:var(--fs-5)!important}
+.chart-empty{font-size:var(--fs-2)!important;color:var(--muted)!important;border-color:var(--line)!important}
+.chart-section-label>span{width:auto!important;min-width:34px!important;height:34px!important;padding:0 var(--sp-2)!important;font-size:var(--fs-1)!important;border-radius:var(--r-1)!important;background:var(--lav)!important;color:var(--pd)!important;border:0!important}
+.chart-section-label b{font-size:var(--fs-3)!important}
+.chart-section-label small{font-size:var(--fs-1)!important;color:var(--muted)!important}
+.range-switch button{font-size:var(--fs-2)!important}
+/* کارت خلاصهٔ امروز: بدون لکهٔ تزئینی */
+.today-summary .stats::before,.today-summary .stats::after{display:none!important}
+.today-summary .stats b{font-size:var(--fs-5)!important}
+
+/* ═══════════════════════════════════════════════════════════════
+   ۱۷) پاس چهارم — بستن بازمانده‌های اندازه‌گیری
+   ═══════════════════════════════════════════════════════════════ */
+
+/* دکمهٔ اصلی: تک‌رنگ، بدون گرادیان (E2) */
+body .btn{background:var(--p)!important;color:#fff!important;border:0!important}
+body .btn.alt{background:var(--calm-surface-2)!important;color:var(--pd)!important;border:1px solid var(--line)!important}
+body .btn.red{background:transparent!important;color:#c0414b!important;border:1px solid rgba(192,65,75,.32)!important}
+body .btn.alt:focus-visible,body .btn:focus-visible{outline-color:var(--p)}
+
+/* بدون سایهٔ داخلی روی فیلدها (۱۳۳ سایهٔ اندازه‌گیری‌شده) */
+body input,body select,body textarea{box-shadow:none!important;background:var(--calm-surface-2)!important}
+body .week-day{box-shadow:none!important;border:1px solid var(--line)!important}
+body .chart-orb,body .charts-orb{box-shadow:none!important}
+body table th,body table td{box-shadow:none!important}
+body table th{background:var(--calm-surface-2)!important}
+body summary{background:none!important;box-shadow:none!important}
+body .chart-ring.na{background:conic-gradient(var(--calm-surface-2) 0 100%)!important}
+
+/* فهرست درون‌صفحه‌ای: ۴۴px */
+.page-toc a{min-height:var(--tap)!important;display:inline-flex;align-items:center}
+
+/* تقویم: شبکهٔ هفت‌ستونه با هدف ۴۴px */
+#monthGrid{gap:6px!important;grid-template-columns:repeat(7,minmax(0,1fr))!important}
+#monthGrid .stats{font-size:var(--fs-1)!important;padding:2px 0!important}
+body .daybtn{min-width:var(--tap)!important;min-height:var(--tap)!important;padding:0!important;display:inline-flex;align-items:center;justify-content:center;font-size:var(--fs-2)!important}
+body .daybtn small{font-size:var(--fs-1)!important}
+body .weekstrip{gap:6px!important}
+
+/* متن‌های ریز بازمانده */
+body .live-calc-tag,body .tags span,body .chips span{font-size:var(--fs-1)!important}
+body summary span,body .week-day span,body details summary b{font-size:var(--fs-1)!important}
+body .settings-back{min-width:var(--tap)!important;min-height:var(--tap)!important}
+body .party-time,body .part-no{font-size:var(--fs-2)!important}
+
+/* نوار پایین: بدون متن ۱۰px */
+body .bottom-nav button small{font-size:var(--fs-1)!important}
+
+/* ═══════════════════════════════════════════════════════════════
+   ۱۸) پاس پنجم — آخرین بازمانده‌ها
+   ═══════════════════════════════════════════════════════════════ */
+body .today-mark{font-size:var(--fs-1)!important;padding:4px 10px!important;border-radius:var(--r-pill)!important}
+body .mode-status{font-size:var(--fs-1)!important}
+body .grid>div.stats,body #monthGrid>div{font-size:var(--fs-1)!important}
+body .instrument,body .week-day span,body .part-list span{font-size:var(--fs-1)!important}
+body .btn.sm{box-shadow:none!important}
+body .slot-progress,body .progress{box-shadow:none!important;background:var(--calm-surface-2)!important}
+body .progress span,body .slot-progress span{background:var(--p)!important}
+body .item.study,body .item.test,body .item.review,body .item.class,body .item.final,body .item.done,body .item.partial,body .item.missed{background:var(--calm-surface)!important;border-right-width:4px!important;box-shadow:none!important}
+html[data-theme="light"] body .item.study,html[data-theme="light"] body .item.test,html[data-theme="light"] body .item.review{background:#fff!important}
+html[data-theme="dark"] body .item.study,html[data-theme="dark"] body .item.test,html[data-theme="dark"] body .item.review{background:#191325!important}
+body .item.done{background:color-mix(in srgb, var(--green) 55%, var(--calm-surface))!important}
+body .item.partial{background:color-mix(in srgb, var(--orange) 55%, var(--calm-surface))!important}
+body .item.missed{background:color-mix(in srgb, var(--red) 55%, var(--calm-surface))!important}
+body .item.class{background:color-mix(in srgb, var(--teal) 45%, var(--calm-surface))!important}
+body .today-summary .stats b,body .stats b{color:var(--pd)!important}
+body .mini-progress-ring{background:conic-gradient(var(--p) 0, var(--p) 0, var(--calm-surface-2) 0) }
+body .stats{box-shadow:none!important}
+body .settings-back{box-shadow:none!important}
+body .seg-btn.active{background:var(--p)!important;color:#fff!important}
+body .finalize-btn{box-shadow:var(--sh-2)!important}
+body .card{box-shadow:var(--sh-1)!important}
+body .chart-card{box-shadow:var(--sh-2)!important}
+body table th{background:var(--calm-surface-2)!important}
+
+/* ═══════════════════════════════════════════════════════════════
+   ۱۹) پاس ششم — بازماندهٔ تقویم و آیکن تنظیمات
+   ═══════════════════════════════════════════════════════════════ */
+#calendar #monthGrid>div.stats,#calendar .weekstrip+#monthGrid>div{font-size:var(--fs-1)!important}
+body .stats b,body .mini-progress-card b{background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;-webkit-text-fill-color:currentColor!important;color:var(--pd)!important;text-shadow:none!important}
+body .settings-icon{background:var(--lav)!important;color:var(--pd)!important;border-radius:var(--r-1)!important;box-shadow:none!important;width:44px!important;height:44px!important;display:grid!important;place-items:center!important}
+body .settings-row{border-radius:var(--r-2)!important;background:var(--calm-surface)!important;border:1px solid var(--line)!important;padding:var(--sp-3)!important;margin-bottom:var(--sp-2)!important}
+body .settings-list{display:flex!important;flex-direction:column!important;gap:0!important}
+body .settings-copy b{font-size:var(--fs-3)!important}
+body .settings-copy small{font-size:var(--fs-1)!important;color:var(--muted)!important}
+body .settings-chevron{font-size:var(--fs-4)!important;color:var(--muted)!important}
+
+/* ═══ پاس هفتم: ریزه‌کاری دیالوگ، فهرست، دکمهٔ بازگشت ═══ */
+dialog.sheet .dlg-foot{justify-content:flex-start!important;gap:var(--sp-3)!important}
+dialog.sheet .dlg-foot .btn{flex:1 1 0}
+dialog.sheet input:focus-visible,dialog.sheet select:focus-visible{outline-offset:1px!important}
+dialog.sheet input{text-align:start;padding-inline-end:var(--sp-3)}
+dialog.sheet{max-height:86vh;overflow:auto}
+.page-toc{padding-inline:var(--sp-3)!important;gap:var(--sp-2)!important}
+.page-toc a{padding-inline:var(--sp-3)!important}
+.date-shell .date-overlay{inset-inline-start:calc(var(--sp-3) + 26px)!important;max-width:calc(100% - 60px)!important}
+.settings-back{background:transparent!important;border:0!important;box-shadow:none!important;color:var(--muted)!important;border-radius:var(--r-1)!important}
+.settings-back svg{transform:scaleX(-1)}
+.chart-ring-wrap{gap:var(--sp-4)!important;flex-wrap:wrap}
+.chart-card{padding:var(--sp-4)!important}
+.chart-card h3{color:var(--ink)!important}
+html[data-theme="dark"] .chart-card h3{color:#efe7ff!important}
+.chart-sub{font-size:var(--fs-1)!important;color:var(--muted)!important}
+
+/* ═══ پاس هشتم: فهرست خوانا، نقطهٔ وضعیت تقویم ═══ */
+.page-toc{
+  background:var(--bg)!important;
+  box-shadow:0 6px 14px -10px rgba(0,0,0,.5);
+  border-bottom:1px solid var(--line);
+}
+.page-toc a{white-space:nowrap!important;flex:0 0 auto!important}
+body .daybtn{position:relative!important}
+body .daybtn::after{
+  content:"";position:absolute;bottom:6px;inset-inline-start:50%;
+  transform:translateX(50%);width:6px;height:6px;border-radius:var(--r-pill);
+  background:var(--daybg,#8d8f9c);opacity:.9;
+}
+body .daybtn.active::after{background:#fff}
+body .daybtn[disabled]::after{opacity:.3}
+body .weekstrip .daybtn::after{display:none}
+.time-shell.persian-idle input[type="time"]{color:transparent!important}
+.time-shell .date-overlay{inset-inline-start:calc(var(--sp-3) + 26px)!important}
+/* پاس نهم: عدم برخورد لایهٔ نمایش با آیکن بومی فیلد */
+.date-shell .date-overlay{inset-inline-start:var(--sp-3)!important;max-width:calc(100% - 52px)!important}
+body .date-shell input[type="date"],body .date-shell input[type="time"]{padding-inline-end:34px!important}
+body .num-shell input[type="number"]{padding-inline-start:var(--sp-3)!important}
+body .settings-chevron{transform:scaleX(-1);display:inline-block}
+body .settings-icon svg{stroke-width:1.6}
+/* فیلد تاریخ میز کار: ردیف خودش، تمام‌عرض، بدون بریدگی */
+.today-plan-card .item-top{flex-wrap:wrap!important;row-gap:var(--sp-2)!important}
+.today-plan-card #dashboardDate{max-width:none!important;width:100%!important;order:9}
+.today-plan-card .item-top>div{flex:1 1 100%}
+/* محیط بدون ذخیره‌سازی: کارت‌های داده خالی، پیام روشن */
+body.no-storage .page.active .empty{display:none!important}
+
+/* ═══════════════════════════════════════════════════════════════════
+   Z. هویت بصری — نشان و وردمارک آرش (از لوگوی رسمی)
+   یک اصل: در تیره وردمارک سفید، در روشن وردمارک سرمه‌ای. هر سه جا
+   (هدر، نوار چسبان، سرِ منو) از یک منبع تغذیه می‌شوند.
+   ═══════════════════════════════════════════════════════════════════ */
+.brand-lockup{gap:10px}
+.brand-logo{
+  display:block;flex:0 0 auto;width:36px;height:36px;border-radius:10px;
+  background:url(brand/icon-dark-160.png) center/contain no-repeat;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact;
+  filter:drop-shadow(0 4px 12px rgba(124,64,232,.38))
+}
+html[data-theme="light"] .brand-logo{
+  background-image:url(brand/icon-light-160.png);
+  filter:drop-shadow(0 3px 10px rgba(89,54,168,.16));
+  box-shadow:inset 0 0 0 1px rgba(89,54,168,.10)
+}
+.brand-type{gap:2px}
+.brand-wordmark{
+  display:block;width:88px;height:14.5px;
+  background:url(brand/wordmark-dark.png) right center/contain no-repeat;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact
+}
+/* هدر در هر دو حالت بنفشِ تیره است؛ پس وردمارک هدر همیشه سفید می‌ماند */
+
+/* نوار چسبان بالای صفحه (وقتی برنامهٔ کوچک بالا می‌آید) */
+.scroll-toolbar .toolbar-brand{
+  width:66px!important;height:11px;display:inline-block;font-size:0!important;
+  letter-spacing:0!important;line-height:0;overflow:hidden;
+  background:url(brand/wordmark-dark.png) right center/contain no-repeat;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact
+}
+html[data-theme="light"] .scroll-toolbar .toolbar-brand{background-image:url(brand/wordmark-light.png)}
+
+/* سرِ منوی کشویی */
+.menu-wordmark{
+  display:block;width:94px;height:16px;margin-bottom:3px;
+  background:url(brand/wordmark-dark.png) right center/contain no-repeat;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact
+}
+html[data-theme="light"] .menu-wordmark{background-image:url(brand/wordmark-light.png)}
+
+@media (max-width:400px){
+  .brand-logo{width:32px;height:32px;border-radius:9px}
+  .brand-wordmark{width:78px;height:13px}
+}
+@media print{
+  .scroll-toolbar{display:none!important}
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   Y. بازرسی فنی — عناصر تازه: خطای فیلد، انتخاب، فرم، صفحهٔ خطای پایدار
+   ═══════════════════════════════════════════════════════════════════ */
+.field-invalid{border-color:#e0556b!important;box-shadow:0 0 0 3px rgba(224,85,107,.16)!important}
+.field-msg{display:block;margin-top:6px;color:#ff9fb0;font-size:var(--fs-1);line-height:1.7}
+html[data-theme="light"] .field-msg{color:#b3253c}
+
+.dlg-choices{display:grid;gap:var(--sp-2);margin-top:var(--sp-2)}
+.dlg-choices .btn{width:100%;min-height:48px;justify-content:center}
+.dlg-form{display:grid;gap:var(--sp-2);max-height:58vh;overflow:auto;padding-inline-end:2px}
+.dlg-form .field{margin:0}
+.dlg-form label{font-size:var(--fs-1);color:var(--muted)}
+dialog.sheet .dlg-error:empty{display:none}
+.dlg-error{color:#ff9fb0;font-size:var(--fs-1);line-height:1.7;margin:0}
+html[data-theme="light"] .dlg-error{color:#b3253c}
+
+.fatal-screen{
+  position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:var(--sp-3);padding:var(--sp-5);
+  text-align:center;background:var(--calm-bg,#140f22);color:var(--calm-text,#f2edff)
+}
+.fatal-screen b{font-size:var(--fs-4)}
+.fatal-screen p{max-width:38ch;line-height:var(--lh-2);color:var(--muted,#c9bde8);font-size:var(--fs-2)}
+.fatal-actions{display:flex;gap:var(--sp-2);flex-wrap:wrap;justify-content:center}
+
+/* ═══════════════════════════════════════════════════════════════════
+   X. سرریز افقی: عرض ذاتی input[type=time] داخل شبکهٔ سه‌ستونهٔ
+   «زنگ‌های جبرانی» از لبهٔ صفحه بیرون می‌زد (۳۱px در ۴۳۰px).
+   ═══════════════════════════════════════════════════════════════════ */
+.date-shell{min-width:0;max-width:100%}
+.date-shell input{min-width:0;max-width:100%}
+#makeupDaySettings .card{min-width:0}
+#makeupDaySettings .grid>*{min-width:0}
+@media (max-width:560px){
+  #makeupDaySettings>section>.grid{grid-template-columns:1fr!important;gap:var(--sp-2)!important}
+  #makeupDaySettings .grid .grid{grid-template-columns:1fr 1fr!important;gap:var(--sp-2)!important}
+}
+@media (min-width:561px){
+  #makeupDaySettings>section>.grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   W. هدر: نشان و نام درشت‌تر + حذف چیپ «فضای واقعی»
+   چیپ فضای کاری فقط در حالت آزمایشی نشان داده می‌شود (نگهبان ایمنی
+   دادهٔ نمونه حفظ می‌شود). تاریخ به ردیف دوم رفت تا ردیف اول کامل
+   در اختیار لوگو و نام باشد.
+   ═══════════════════════════════════════════════════════════════════ */
+#workspaceChip[hidden]{display:none!important}
+
+.hero{
+  grid-template-columns:auto minmax(0,1fr) auto auto!important;
+  grid-template-areas:"brand brand theme menu" "date date theme menu"!important;
+  row-gap:2px!important;
+}
+.hero .brand-lockup{grid-area:brand;justify-self:start}
+.hero #headerDate{
+  grid-area:date;justify-self:start;text-align:start!important;
+  margin:0!important;font-size:var(--fs-1)!important;opacity:.82;
+  letter-spacing:.2px;max-width:100%
+}
+
+/* نشان و وردمارک درشت‌تر */
+.brand-lockup{gap:12px!important}
+.brand-logo{width:52px!important;height:52px!important;border-radius:14px!important}
+.brand-wordmark{width:126px!important;height:20.8px!important}
+
+@media (max-width:400px){
+  .brand-lockup{gap:10px!important}
+  .brand-logo{width:46px!important;height:46px!important;border-radius:12px!important}
+  .brand-wordmark{width:110px!important;height:18px!important}
+}
+@media (max-width:340px){
+  .brand-logo{width:40px!important;height:40px!important}
+  .brand-wordmark{width:96px!important;height:15.8px!important}
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   V. گزارش هفتگی — اتصال واقعی به رکوردهای زنگ‌ها
+   خلاصهٔ عددی بالای جدول + عدد داخل هر خانه + روزِ کلیک‌پذیر
+   ═══════════════════════════════════════════════════════════════════ */
+.report-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-2);margin:0 0 var(--sp-3)}
+@media (min-width:560px){.report-summary{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.rs-chip{
+  background:var(--calm-surface);border:1px solid var(--line);border-radius:var(--r-2);
+  padding:var(--sp-3);display:flex;flex-direction:column;gap:2px;min-width:0
+}
+.rs-chip b{font-size:var(--fs-4);line-height:1.2;color:var(--p);font-variant-numeric:tabular-nums}
+.rs-chip span{font-size:var(--fs-1);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rs-chip.zero b{color:var(--muted);opacity:.65}
+html[data-theme="light"] .rs-chip{background:#fff;border-color:#eeeaf3}
+html[data-theme="light"] .rs-chip b{color:#4b2f92}
+
+#reportTable table{min-width:640px}
+#reportTable td{vertical-align:top;line-height:1.5}
+#reportTable td b{display:block;font-size:var(--fs-1);font-weight:700}
+#reportTable td .rc{display:block;font-size:11px;opacity:.85;margin-top:2px;font-variant-numeric:tabular-nums}
+#reportTable td.good{background:var(--green)}
+#reportTable td.partial{background:var(--orange)}
+#reportTable td.bad{background:var(--red)}
+html[data-theme="dark"] #reportTable td.good{background:rgba(36,119,71,.28);color:#d7f5e4}
+html[data-theme="dark"] #reportTable td.partial{background:rgba(169,103,18,.28);color:#ffe9c7}
+html[data-theme="dark"] #reportTable td.bad{background:rgba(168,50,50,.24);color:#ffd9d9}
+
+.report-day{
+  background:transparent;border:0;color:inherit;font:inherit;font-weight:700;
+  padding:2px 0;min-height:40px;text-align:center;width:100%;cursor:pointer;border-radius:var(--r-1)
+}
+.report-day:hover,.report-day:focus-visible{background:rgba(124,64,232,.16);outline:none}
+.report-day small{font-weight:400;opacity:.8}
+
+@media print{
+  .report-summary{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  .rs-chip{border-color:#ddd!important;background:#fff!important;break-inside:avoid}
+  #reportTable td.good{background:#dff4e7!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #reportTable td.partial{background:#fff0d9!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #reportTable td.bad{background:#ffe3e3!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .report-day{min-height:0}
+}
+
+/* کنتراست جدول‌ها در تم روشن: سرستون‌ها ناخوانا بودند (سفید روی سفید) */
+html[data-theme="light"] #reportTable th,
+html[data-theme="light"] table th{color:#39216f!important;background:#f0ebfa!important}
+html[data-theme="light"] #reportTable td{color:#29243a}
+html[data-theme="light"] #reportTable td b{color:#241d38}
+html[data-theme="light"] .report-day{color:#39216f}
+
+/* Z — ناوبری پنج‌گانه و بازگشت زیرصفحه‌ها */
+body .bottom-nav{direction:rtl}
+body .bottom-nav button{min-width:0}
+body .bottom-nav button small{font-size:10px;white-space:nowrap}
+body .bottom-nav button:nth-child(3){color:var(--accent);font-weight:bold}
+body .settings-subhead{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
+body .settings-back{display:inline-flex;align-self:flex-start;align-items:center;justify-content:center;width:52px;height:48px;background:var(--surface,#30243f)!important;border:1px solid var(--line)!important;border-radius:14px!important;color:var(--text)!important;box-shadow:0 3px 12px #0001!important;font:24px sans-serif!important}
+html[data-theme="light"] body .settings-back{background:#f2edf8!important;color:#392455!important}
+body .settings-back svg{transform:none!important}
+body .theme-quick{font-family:sans-serif;font-size:23px}
+body .part-actions{display:flex;gap:6px;flex-wrap:wrap}
+body #mistakeTrends{display:grid;gap:12px}
+
+/* Y — دیالوگ نتیجهٔ تست: قانون مخفی‌سازی فوتر سایت نباید دکمهٔ ثبت را پنهان کند. */
+body .test-check-dialog footer{display:flex!important;flex-shrink:0;background:inherit}
+body .test-check-dialog header{flex-shrink:0}
+html[data-theme="light"] .test-check-dialog{background:#fff;color:#30223e;border-color:#d9cdea}
+html[data-theme="light"] .test-check-dialog p,html[data-theme="light"] .test-check-dialog header strong{color:#645475}
+html[data-theme="light"] .test-check-item{border-color:#d9cdea;background:#f6f1fc}
+html[data-theme="light"] .test-check-item:has(input:checked){background:#6844aa;color:#fff}
+
+/* X — اصلاح چیدمان موبایل، نمادهای تک‌رنگ و گزارش چاپی */
+body .theme-quick,body .toolbar-theme{display:inline-flex;align-items:center;justify-content:center;width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;padding:8px!important;border:1px solid currentColor;border-radius:11px!important;color:inherit;background:transparent;box-shadow:none!important}
+body .theme-quick svg,body .toolbar-theme svg{width:21px;height:21px;flex:none}
+body .toolbar-theme{margin-inline-start:auto;color:inherit}
+body .toolbar-mark{display:none}
+body .btn.red::before{content:none!important}
+body .bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding-inline:6px!important}
+body .bottom-nav button{width:100%;min-width:0;overflow:hidden;padding:3px 0!important}
+body .bottom-nav button small{display:block;width:100%;max-width:100%;font-size:clamp(8px,2.15vw,10px)!important;letter-spacing:0;white-space:nowrap;line-height:1.7!important;text-align:center}
+body .part-row{display:grid!important;grid-template-columns:30px minmax(0,1fr) auto!important;gap:9px!important;align-items:center;padding:12px!important}
+body .part-row .part-no{grid-column:1;grid-row:1 / span 2}
+body .part-row>b{grid-column:2;grid-row:1;overflow-wrap:anywhere}
+body .part-row .part-time{grid-column:2;grid-row:2;text-align:right;font-size:12px!important;white-space:nowrap}
+body .part-row>.pill{grid-column:3;grid-row:1 / span 2;max-width:105px;white-space:normal}
+body .part-row .part-actions{grid-column:2 / -1;grid-row:3;display:flex;flex-wrap:wrap;gap:8px}
+body .week-day{min-width:0}body .part-list{padding:0 4px}
+body #makeupDaySettings>.item>.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))!important;gap:12px}
+body #makeupDaySettings .card{min-width:0;margin:0!important}
+body #makeupDaySettings .card>.grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+body .settings-list,body .settings-row,body .settings-copy,body .sys-row>div{min-width:0}
+body .settings-copy{flex:1}.settings-copy small{overflow-wrap:anywhere}
+body .settings-row{gap:10px!important}.settings-row .settings-icon{flex:0 0 38px}
+body .sys-row{align-items:center;gap:12px;flex-wrap:wrap}
+body .sys-row>div{flex:1 1 170px}body .sys-row>.btn{flex:0 0 auto}
+body #settingsRules>.card>.actions,body .mode-actions{display:flex;flex-wrap:wrap;gap:9px}
+body #settingsRules .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+body #reportTable td.good{background:#dff4e7!important;color:#176b3a!important}
+body #reportTable td.bad{background:#ffe3e3!important;color:#9e2525!important}
+@media(max-width:360px){body .settings-row{padding:12px 10px}.settings-copy b{font-size:12px!important}.settings-copy small{font-size:10px!important}}
+@media print{
+ body,body *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+ body #reportTable td.good{background:#dff4e7!important;color:#176b3a!important}
+ body #reportTable td.bad{background:#ffe3e3!important;color:#9e2525!important}
+ body #reportTable td,body #reportTable th{border:1px solid #aaa!important}
+}
+/* W — کنتراست قوانین و جداسازی ساعت از نشانگر بومی */
+html[data-theme="dark"] body #finalPolicyAudit .item.partial{background:#382d20!important;border-color:#8e6c38!important;color:#f8eddc!important}
+html[data-theme="dark"] body #finalPolicyAudit .item.partial .muted{color:#e3d1b5!important}
+body .time-shell input[type="time"]{direction:ltr!important;text-align:left;padding-left:12px!important;padding-right:36px!important}
+body .time-shell .date-overlay{left:12px!important;right:auto!important;inset-inline-start:auto!important;direction:ltr;text-align:left;max-width:calc(100% - 48px)!important}
+
+/* V — تاریخ زیر نشان، جبرانی داخل روز و عقب‌ماندگی درس‌محور */
+body .hero{grid-template-columns:1fr auto!important;grid-template-areas:"brand theme" "chip chip"!important}
+body .hero .brand-logo{width:62px!important;height:62px!important;flex:0 0 62px!important}
+body .hero #headerDate{grid-area:auto!important;margin-top:6px!important;text-align:right!important;white-space:normal;font-size:10px!important}
+body .toolbar-lockup{display:flex;align-items:center;gap:10px;min-width:0}
+body .toolbar-logo{display:block;width:42px;height:42px;flex:0 0 42px;border-radius:10px;background:center/contain no-repeat url(brand/icon-dark.png)}
+html[data-theme="light"] body .toolbar-logo{background-image:url(brand/icon-light.png)}
+body .toolbar-type{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+body #toolbarDate{font-size:9px;line-height:1.4;white-space:nowrap;color:inherit}
+body .scroll-toolbar{height:66px!important}
+body .daily-main-title{margin:14px 12px 4px!important}
+body .daily-makeup{margin:14px 8px;padding:14px 10px;border:1px solid var(--line);border-radius:14px;background:rgba(120,95,160,.06)}
+body .daily-makeup>h3{margin-bottom:14px!important}
+body .daily-config-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))!important;gap:12px}
+body .daily-makeup-form>.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))!important;gap:12px}
+body .daily-makeup-form .card{margin:0!important;min-width:0}
+body .daily-makeup-form .card>.grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+body .daily-makeup>button{margin-top:12px}
+body .backlog-subject{border:1px solid var(--line);border-radius:14px;margin:14px 0;padding:12px}
+body .backlog-subject>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+body .backlog-subject>summary span{font-size:12px;color:var(--muted)}
+body [hidden]{display:none!important}
+
+/* U — نصب آفلاین و مرکز به‌روزرسانی */
+body .more-sheet{max-height:calc(100dvh - 110px);overflow:auto}
+body .update-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-inline-start:4px}
+body .pwa-status{padding:14px;border:1px solid var(--line);border-radius:12px;line-height:1.9;background:rgba(120,95,160,.07)}
+body .pwa-versions{display:grid;gap:10px;margin:0}
+body .pwa-versions>div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:10px 0}
+body .pwa-versions dd{margin:0}body .pwa-versions dt{color:var(--muted)}
+body .install-steps{padding-inline-start:24px;line-height:2.1}
+body .install-qr{display:block;width:min(300px,100%);height:auto;margin:18px auto;background:white;border:10px solid white;border-radius:12px}
+body .pwa-qr-card{text-align:center}body #updates button{min-height:44px}
