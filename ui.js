@@ -1661,58 +1661,140 @@ function range90() {
  }
 
 async function buildReport() {
-  let start = weekStart($('reportDate').value || localDate());
-  $('reportDate').value = start;
-  const wEnd = new Date(start + 'T12:00:00');
-  wEnd.setDate(wEnd.getDate() + 6);
-  if ($('reportDateFa')) $('reportDateFa').textContent = `هفتهٔ ${dShort(start)} تا ${dShort(localDate(wEnd))}${calSystem === 'gregorian' ? '' : ' (شمسی)'}`;
-  let slots = await all('slots'),
-   records = await all('records'),
-   rows = [],
-   maxCols = 0;
-  for (let i = 0; i < 7; i++) {
-   let dt = new Date(start + 'T12:00:00');
-   dt.setDate(dt.getDate() + i);
-   let date = localDate(dt),
-    di = dayIndex(date),
-    arr = slots.filter(s => s.day === di && slotActiveOn(s, date)).map(s => ({
-     ...s
-    })),
-    seen = new Set(arr.map(s => s.id));
-   for (let r of records.filter(x => x.date === date && x.slotSnapshot && !seen.has(x.slotId))) {
-    arr.push({
-     ...r.slotSnapshot,
-     id: r.slotId,
-     subject: r.subject || r.slotSnapshot.subject,
-     type: r.type || r.slotSnapshot.type
-    });
-    seen.add(r.slotId)
-   }
-   arr.sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end));
-   maxCols = Math.max(maxCols, arr.length);
-   rows.push({
-    date,
-    day: days[di],
-    arr
-   })
+ let start = weekStart($('reportDate').value || localDate());
+ $('reportDate').value = start;
+ const wEnd = new Date(start + 'T12:00:00');
+ wEnd.setDate(wEnd.getDate() + 6);
+ if ($('reportDateFa')) $('reportDateFa').textContent = `هفتهٔ ${dShort(start)} تا ${dShort(localDate(wEnd))}${calSystem === 'gregorian' ? '' : ' (شمسی)'}`;
+
+ let slots = await all('slots'),
+  records = await all('records'),
+  mistakes = await all('mistakes'),
+  rows = [],
+  maxCols = 0,
+  tot = {
+   pages: 0,
+   pagesPlan: 0,
+   tests: 0,
+   testsPlan: 0,
+   focus: 0,
+   doneSlots: 0,
+   allSlots: 0,
+   activeDays: 0
+  };
+
+ for (let i = 0; i < 7; i++) {
+  let dt = new Date(start + 'T12:00:00');
+  dt.setDate(dt.getDate() + i);
+  let date = localDate(dt),
+   di = dayIndex(date),
+   arr = slots.filter(s => s.day === di && slotActiveOn(s, date)).map(s => ({
+    ...s
+   })),
+   seen = new Set(arr.map(s => s.id));
+  for (let r of records.filter(x => x.date === date && x.slotSnapshot && !seen.has(x.slotId))) {
+   arr.push({
+    ...r.slotSnapshot,
+    id: r.slotId,
+    subject: r.subject || r.slotSnapshot.subject,
+    type: r.type || r.slotSnapshot.type
+   });
+   seen.add(r.slotId)
   }
-  let head = '<tr><th>روز</th>' + Array.from({
-   length: maxCols
-  }, (_, i) => `<th>زنگ ${fa(i+1)}</th>`).join('') + '</tr>';
-  let body = rows.map(day => {
-   let cells = Array.from({
-    length: maxCols
-   }, (_, i) => {
-    let s = day.arr[i];
-    if (!s) return '<td>—</td>';
-    let r = records.find(x => x.slotId === s.id && x.date === day.date),
-     positive = reportRecordHasProgress(r);
-    return `<td class="${positive?'good':'bad'}">${esc(s.subject)}</td>`
-   }).join('');
-   return `<tr><th>${day.day}<br><small>${dShort(day.date)}</small></th>${cells}</tr>`
-  }).join('');
-  $('reportTable').innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody></table>`
+  arr.sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end));
+  maxCols = Math.max(maxCols, arr.length);
+  let dayHas = false;
+  for (let s of arr) {
+   const rec = records.find(x => x.slotId === s.id && x.date === date),
+    p = Number(rec && rec.pages) || 0,
+    t = Number(rec && rec.tests) || 0,
+    cp = Number(s.capacityPages != null ? s.capacityPages : s.pages) || 0,
+    ct = Number(s.capacityTests != null ? s.capacityTests : s.tests) || 0,
+    f = Number(rec && (rec.effectiveMs || rec.focusedMs)) || 0;
+   tot.pages += p;
+   tot.tests += t;
+   tot.focus += f;
+   tot.allSlots++;
+   if (cp > 0) tot.pagesPlan += cp;
+   if (ct > 0) tot.testsPlan += ct;
+   if (reportRecordHasProgress(rec)) {
+    tot.doneSlots++;
+    dayHas = true
+   }
+  }
+  if (dayHas) tot.activeDays++;
+  rows.push({
+   date,
+   day: days[di],
+   arr
+  })
  }
+
+ const empty = tot.allSlots === 0;
+ if ($('reportSummary')) {
+  const pct = tot.pagesPlan ? Math.round(tot.pages / tot.pagesPlan * 100) : 0;
+  const chips = [
+   [`${fa(tot.pages)}${tot.pagesPlan ? ' از ' + fa(tot.pagesPlan) : ''}`, 'صفحه'],
+   [`${fa(tot.tests)}${tot.testsPlan ? ' از ' + fa(tot.testsPlan) : ''}`, 'تست'],
+   [`${fa(Math.round(tot.focus / 60000))}′`, 'دقیقهٔ مفید'],
+   [`${fa(tot.doneSlots)} از ${fa(tot.allSlots)}`, 'زنگ انجام‌شده'],
+   [`${fa(tot.activeDays)} از ۷`, 'روز فعال'],
+   [`${fa(pct)}٪`, 'پوشش ظرفیت']
+  ];
+  let mk = 0,
+   mc = 0;
+  for (const m of mistakes) {
+   const at = Number(m.createdAt) || 0;
+   const md = at ? localDate(new Date(at)) : '';
+   if (md >= start && md <= localDate(wEnd)) {
+    mk++;
+    if (m.status === 'correct') mc++
+   }
+  }
+  chips.push([fa(mk), 'اشتباه ثبت‌شده']);
+  chips.push([fa(mc), 'اشتباه اصلاح‌شده']);
+  $('reportSummary').innerHTML = `<div class="report-summary">${chips.map(([v, l]) => `<div class="rs-chip${v === '۰' ? ' zero' : ''}"><b>${v}</b><span>${l}</span></div>`).join('')}</div>`;
+ }
+
+ if (empty) {
+  $('reportTable').innerHTML = '<div class="empty">برای این هفته هیچ زنگی در برنامه نیست. اول در «برنامهٔ هفتگی» یا «تنظیمات → برنامه‌ریزی» زنگ‌ها را بساز.<br><br><button class="btn sm" data-goto="plan">رفتن به برنامهٔ هفتگی</button></div>';
+  return
+ }
+
+ const faCells = (s, date) => {
+  const rec = records.find(x => x.slotId === s.id && x.date === date),
+   p = Number(rec && rec.pages) || 0,
+   t = Number(rec && rec.tests) || 0,
+   cp = Number(s.capacityPages != null ? s.capacityPages : s.pages) || 0,
+   ct = Number(s.capacityTests != null ? s.capacityTests : s.tests) || 0,
+   f = Number(rec && (rec.effectiveMs || rec.focusedMs)) || 0,
+   has = reportRecordHasProgress(rec),
+   full = (cp > 0 ? p >= cp : false) || (ct > 0 ? t >= ct : false) || (!cp && !ct && has && t > 0);
+  const cls = !has ? 'bad' : (cp > 0 || ct > 0) ? (full ? 'good' : 'partial') : 'good';
+  const parts = [];
+  if (cp > 0) parts.push(`${fa(p)}/${fa(cp)} ص`);
+  else if (p > 0) parts.push(`${fa(p)} ص`);
+  if (ct > 0) parts.push(`${fa(t)}/${fa(ct)} ت`);
+  else if (t > 0) parts.push(`${fa(t)} ت`);
+  if (f > 0) parts.push(`${fa(Math.round(f / 60000))}′`);
+  return `<td class="${cls}"><b>${esc(s.subject)}</b>${parts.length ? `<small class="rc">${parts.join(' · ')}</small>` : '<small class="rc muted">ثبت نشده</small>'}</td>`
+ };
+
+ let head = '<tr><th>روز</th>' + Array.from({
+  length: maxCols
+ }, (_, i) => `<th>زنگ ${fa(i + 1)}</th>`).join('') + '</tr>';
+ let body = rows.map(day => {
+  let cells = Array.from({
+   length: maxCols
+  }, (_, i) => {
+   let s = day.arr[i];
+   if (!s) return '<td class="muted">—</td>';
+   return faCells(s, day.date)
+  }).join('');
+  return `<tr><th><button type="button" class="report-day" data-report-day="${day.date}" title="جزئیات این روز">${day.day}<br><small>${dShort(day.date)}</small></button></th>${cells}</tr>`
+ }).join('');
+ $('reportTable').innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody></table>`
+}
 
 async function exportBackup() {
   let data = {
@@ -2022,6 +2104,13 @@ if ($('calJalali')) $('calJalali').onclick = () => chooseCalSystem('jalali');
 if ($('calGregorian')) $('calGregorian').onclick = () => chooseCalSystem('gregorian');
 
 $('makeReport').onclick = buildReport;
+$('reportDate').addEventListener('change', () => { buildReport() });
+document.addEventListener('click', (e) => {
+ const d = e.target.closest('[data-report-day]');
+ if (d) { selectedCalendarDate = d.dataset.reportDay; selectedDate = d.dataset.reportDay; showPage('dayDetailPage'); return }
+ const g = e.target.closest('[data-goto]');
+ if (g) { showPage(g.dataset.goto); }
+});
 
 $('printReport').onclick = () => window.print();
 

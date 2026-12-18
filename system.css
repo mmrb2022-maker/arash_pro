@@ -909,3 +909,53 @@ html[data-theme="light"] .dlg-error{color:#b3253c}
   .brand-logo{width:40px!important;height:40px!important}
   .brand-wordmark{width:96px!important;height:15.8px!important}
 }
+
+/* ═══════════════════════════════════════════════════════════════════
+   V. گزارش هفتگی — اتصال واقعی به رکوردهای زنگ‌ها
+   خلاصهٔ عددی بالای جدول + عدد داخل هر خانه + روزِ کلیک‌پذیر
+   ═══════════════════════════════════════════════════════════════════ */
+.report-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-2);margin:0 0 var(--sp-3)}
+@media (min-width:560px){.report-summary{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.rs-chip{
+  background:var(--calm-surface);border:1px solid var(--line);border-radius:var(--r-2);
+  padding:var(--sp-3);display:flex;flex-direction:column;gap:2px;min-width:0
+}
+.rs-chip b{font-size:var(--fs-4);line-height:1.2;color:var(--p);font-variant-numeric:tabular-nums}
+.rs-chip span{font-size:var(--fs-1);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rs-chip.zero b{color:var(--muted);opacity:.65}
+html[data-theme="light"] .rs-chip{background:#fff;border-color:#eeeaf3}
+html[data-theme="light"] .rs-chip b{color:#4b2f92}
+
+#reportTable table{min-width:640px}
+#reportTable td{vertical-align:top;line-height:1.5}
+#reportTable td b{display:block;font-size:var(--fs-1);font-weight:700}
+#reportTable td .rc{display:block;font-size:11px;opacity:.85;margin-top:2px;font-variant-numeric:tabular-nums}
+#reportTable td.good{background:var(--green)}
+#reportTable td.partial{background:var(--orange)}
+#reportTable td.bad{background:var(--red)}
+html[data-theme="dark"] #reportTable td.good{background:rgba(36,119,71,.28);color:#d7f5e4}
+html[data-theme="dark"] #reportTable td.partial{background:rgba(169,103,18,.28);color:#ffe9c7}
+html[data-theme="dark"] #reportTable td.bad{background:rgba(168,50,50,.24);color:#ffd9d9}
+
+.report-day{
+  background:transparent;border:0;color:inherit;font:inherit;font-weight:700;
+  padding:2px 0;min-height:40px;text-align:center;width:100%;cursor:pointer;border-radius:var(--r-1)
+}
+.report-day:hover,.report-day:focus-visible{background:rgba(124,64,232,.16);outline:none}
+.report-day small{font-weight:400;opacity:.8}
+
+@media print{
+  .report-summary{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  .rs-chip{border-color:#ddd!important;background:#fff!important;break-inside:avoid}
+  #reportTable td.good{background:#dff4e7!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #reportTable td.partial{background:#fff0d9!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #reportTable td.bad{background:#ffe3e3!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .report-day{min-height:0}
+}
+
+/* کنتراست جدول‌ها در تم روشن: سرستون‌ها ناخوانا بودند (سفید روی سفید) */
+html[data-theme="light"] #reportTable th,
+html[data-theme="light"] table th{color:#39216f!important;background:#f0ebfa!important}
+html[data-theme="light"] #reportTable td{color:#29243a}
+html[data-theme="light"] #reportTable td b{color:#241d38}
+html[data-theme="light"] .report-day{color:#39216f}
