@@ -234,7 +234,7 @@ function updateToolbar() {
    backlog: 'عقب‌ماندگی‌ها'
   };
   const active = document.querySelector('.page.active');
-  $('toolbarCurrent').textContent = names[active?.id] || 'ARASH';
+
  }
 
 if ($('openMenu')) $('openMenu').onclick = () => setMenu(true);
@@ -339,7 +339,12 @@ function applyTheme(theme) {
   let meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = t === 'dark' ? '#211831' : '#5936a8';
   if ($('themeSelect')) $('themeSelect').value = t;
-  $('themeToggle').textContent = t === 'dark' ? '☀️' : '🌙';
+  const paths = t === 'dark' ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>' : '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>';
+  for(const id of ['themeToggle','toolbarTheme']) {
+   const el=$(id); if(!el)continue;
+   el.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths+'</svg>';
+   el.setAttribute('aria-label',t==='dark'?'تغییر به حالت روشن':'تغییر به حالت تیره');
+  }
   $('themeToggle').title = t === 'dark' ? 'تغییر به حالت روشن' : 'تغییر به حالت تیره';
  }
 
@@ -1430,7 +1435,7 @@ function slotHTML(s, r, mistakes, daySlots = [], testRuns = []) {
      : `${fa(doneT)} از ${fa(capT)} تست · ${faPct(pctP, 0)}`;
    capBar = `<div class="progress slot-progress"><span style="width:${Math.max(0, Math.min(100, pctP))}%"></span></div><div class="muted slot-progress-note">${label}</div>`;
   }
-  return `<div class="item ${cls}"><div class="item-top"><b>${esc(s.subject)} · ${esc((s.isMakeup?'جبرانی / ':'')+activityLabel(s.type))}</b><span class="pill" dir="ltr">${esc(s.start)}–${esc(s.end)}</span></div>${focusMsOf(r)?`<div class="muted timer-line">⏱ ${fa(Math.round(focusMsOf(r)/60000))} دقیقهٔ مفید${r.pagesPerHour ? ` · سرعت ${fa(r.pagesPerHour)} صفحه در ساعت` : ' · صفحه‌ای ثبت نشده'}</div>`:''}${capacityLineHTML(s)}${capBar}${r?`<div class="muted">عملکرد: ${s.isMakeup?`${fa(r.makeupCompletedPages||0)} صفحه از تخصیص جبرانی · ${fa(r.makeupCompletedTests||0)} تست از تخصیص جبرانی`:`${fa(r.pages)} صفحه + ${fa(r.carriedPages||0)} مانده قدیمی · ${fa(r.tests)} تست + ${fa(r.carriedTests||0)} مانده قدیمی`} · ${r.checked?'تکمیل‌شده':''}</div>`:''}<div class="actions">${s.type!=='مرور'?`<button class="btn sm" data-record="${attr(s.id)}">ثبت / ویرایش عملکرد</button>`:''}${s.type!=='مرور'?`<button class="btn alt sm" data-timer-start="${attr(s.id)}">${timerIsFor(s.id)?'در حال تمرکز…':'شروع تمرکز'}</button>`:''}${s.type==='تست'?`<button class="btn alt sm" data-goto="mistakes">نتیجه در تست‌های اشتباه</button>`:''}${s.isMakeup?`<button class="btn alt sm" data-assign="${attr(s.id)}">تخصیص تکلیف قدیمی</button>`:''}</div>${s.type==='مرور'?`<details open><summary>تکلیف مرور · ${fa(task.length)} تست باقی‌مانده از ${fa(assigned.length)} تست این زنگ</summary>${task.length?task.map(m=>`<div class="item"><b>تست ${fa(m.number)}</b> · ${esc(m.chapter)} <span class="muted">خطا ${fa(mistakeStateAt(m).errors)} بار${mistakeStateAt(m).errors>1?' · ×'+fa(mistakeStateAt(m).errors):''}</span><div class="actions"><button class="btn sm" data-correct="${attr(m.id)}" data-review-slot="${attr(s.id)}">درست زدم</button><button class="btn alt sm" data-wrong="${attr(m.id)}" data-review-slot="${attr(s.id)}">اشتباه شد</button></div></div>`).join(''):assigned.length?'<div class="muted">تکالیف ثبت‌شده یا حل‌نشده، در زنگ مرور بعدی در اولویت می‌مانند.</div>':'<div class="muted">برای این زنگ اشتباهی در صف نیست.</div>'}</details>`:''}</div>`
+  return `<div class="item ${cls}"><div class="item-top"><b>${esc(s.subject)} · ${esc((s.isMakeup?'جبرانی / ':'')+activityLabel(s.type))}</b><span class="pill" dir="ltr">${esc(s.start)}–${esc(s.end)}</span></div>${focusMsOf(r)?`<div class="muted timer-line">◷ ${fa(Math.round(focusMsOf(r)/60000))} دقیقهٔ مفید${r.pagesPerHour ? ` · سرعت ${fa(r.pagesPerHour)} صفحه در ساعت` : ' · صفحه‌ای ثبت نشده'}</div>`:''}${capacityLineHTML(s)}${capBar}${r?`<div class="muted">عملکرد: ${s.isMakeup?`${fa(r.makeupCompletedPages||0)} صفحه از تخصیص جبرانی · ${fa(r.makeupCompletedTests||0)} تست از تخصیص جبرانی`:`${fa(r.pages)} صفحه + ${fa(r.carriedPages||0)} مانده قدیمی · ${fa(r.tests)} تست + ${fa(r.carriedTests||0)} مانده قدیمی`} · ${r.checked?'تکمیل‌شده':''}</div>`:''}<div class="actions">${s.type!=='مرور'?`<button class="btn sm" data-record="${attr(s.id)}">ثبت / ویرایش عملکرد</button>`:''}${s.type!=='مرور'?`<button class="btn alt sm" data-timer-start="${attr(s.id)}">${timerIsFor(s.id)?'در حال تمرکز…':'شروع تمرکز'}</button>`:''}${s.type==='تست'?`<button class="btn alt sm" data-goto="mistakes">نتیجه در تست‌های اشتباه</button>`:''}${s.isMakeup?`<button class="btn alt sm" data-assign="${attr(s.id)}">تخصیص تکلیف قدیمی</button>`:''}</div>${s.type==='مرور'?`<details open><summary>تکلیف مرور · ${fa(task.length)} تست باقی‌مانده از ${fa(assigned.length)} تست این زنگ</summary>${task.length?task.map(m=>`<div class="item"><b>تست ${fa(m.number)}</b> · ${esc(m.chapter)} <span class="muted">خطا ${fa(mistakeStateAt(m).errors)} بار${mistakeStateAt(m).errors>1?' · ×'+fa(mistakeStateAt(m).errors):''}</span><div class="actions"><button class="btn sm" data-correct="${attr(m.id)}" data-review-slot="${attr(s.id)}">درست زدم</button><button class="btn alt sm" data-wrong="${attr(m.id)}" data-review-slot="${attr(s.id)}">اشتباه شد</button></div></div>`).join(''):assigned.length?'<div class="muted">تکالیف ثبت‌شده یا حل‌نشده، در زنگ مرور بعدی در اولویت می‌مانند.</div>':'<div class="muted">برای این زنگ اشتباهی در صف نیست.</div>'}</details>`:''}</div>`
  }
 
 async function renderBacklog(slots, records) {
@@ -1832,14 +1837,8 @@ async function buildReport() {
    f = focusMsOf(rec),
    has = reportRecordHasProgress(rec),
    full = (cp > 0 ? p >= cp : false) || (ct > 0 ? t >= ct : false) || (!cp && !ct && has && t > 0);
-  const cls = !has ? 'bad' : (cp > 0 || ct > 0) ? (full ? 'good' : 'partial') : 'good';
-  const parts = [];
-  if (cp > 0) parts.push(`${fa(p)}/${fa(cp)} ص`);
-  else if (p > 0) parts.push(`${fa(p)} ص`);
-  if (ct > 0) parts.push(`${fa(t)}/${fa(ct)} ت`);
-  else if (t > 0) parts.push(`${fa(t)} ت`);
-  if (f > 0) parts.push(`${fa(Math.round(f / 60000))}′`);
-  return `<td class="${cls}"><b>${esc(s.subject)}</b>${parts.length ? `<small class="rc">${parts.join(' · ')}</small>` : '<small class="rc muted">ثبت نشده</small>'}</td>`
+  const cls = has ? 'good' : 'bad';
+  return `<td class="${cls}"><b>${esc(s.subject)}</b></td>`;
  };
 
  let head = '<tr><th>روز</th>' + Array.from({
@@ -2144,6 +2143,7 @@ $('resetDemo').onclick = async () => {
 document.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => showPage(b.dataset.jump));
 
 $('themeToggle').onclick = toggleTheme;
+$('toolbarTheme').onclick = toggleTheme;
 
 $('themeSelect').onchange = e => saveTheme(e.target.value);
 

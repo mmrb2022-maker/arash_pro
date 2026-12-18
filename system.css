@@ -247,7 +247,7 @@ body .btn.red{
   font-weight:600!important;
 }
 html[data-theme="dark"] body .btn.red{color:#ff9aa4!important;border-color:rgba(255,154,164,.32)!important}
-body .btn.red::before{content:"🗑";font-size:var(--fs-2);line-height:1}
+body .btn.red::before{content:none;font-size:var(--fs-2);line-height:1}
 body .actions{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
 body .actions .btn.red{margin-inline-start:auto}       /* فاصلهٔ بصری از عمل اصلی */
 body .part-actions{display:flex;gap:var(--sp-2);align-items:center;flex-wrap:wrap}
@@ -980,3 +980,44 @@ html[data-theme="light"] .test-check-dialog{background:#fff;color:#30223e;border
 html[data-theme="light"] .test-check-dialog p,html[data-theme="light"] .test-check-dialog header strong{color:#645475}
 html[data-theme="light"] .test-check-item{border-color:#d9cdea;background:#f6f1fc}
 html[data-theme="light"] .test-check-item:has(input:checked){background:#6844aa;color:#fff}
+
+/* X — اصلاح چیدمان موبایل، نمادهای تک‌رنگ و گزارش چاپی */
+body .theme-quick,body .toolbar-theme{display:inline-flex;align-items:center;justify-content:center;width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;padding:8px!important;border:1px solid currentColor;border-radius:11px!important;color:inherit;background:transparent;box-shadow:none!important}
+body .theme-quick svg,body .toolbar-theme svg{width:21px;height:21px;flex:none}
+body .toolbar-theme{margin-inline-start:auto;color:inherit}
+body .toolbar-mark{display:none}
+body .btn.red::before{content:none!important}
+body .bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding-inline:6px!important}
+body .bottom-nav button{width:100%;min-width:0;overflow:hidden;padding:3px 0!important}
+body .bottom-nav button small{display:block;width:100%;max-width:100%;font-size:clamp(8px,2.15vw,10px)!important;letter-spacing:0;white-space:nowrap;line-height:1.7!important;text-align:center}
+body .part-row{display:grid!important;grid-template-columns:30px minmax(0,1fr) auto!important;gap:9px!important;align-items:center;padding:12px!important}
+body .part-row .part-no{grid-column:1;grid-row:1 / span 2}
+body .part-row>b{grid-column:2;grid-row:1;overflow-wrap:anywhere}
+body .part-row .part-time{grid-column:2;grid-row:2;text-align:right;font-size:12px!important;white-space:nowrap}
+body .part-row>.pill{grid-column:3;grid-row:1 / span 2;max-width:105px;white-space:normal}
+body .part-row .part-actions{grid-column:2 / -1;grid-row:3;display:flex;flex-wrap:wrap;gap:8px}
+body .week-day{min-width:0}body .part-list{padding:0 4px}
+body #makeupDaySettings>.item>.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))!important;gap:12px}
+body #makeupDaySettings .card{min-width:0;margin:0!important}
+body #makeupDaySettings .card>.grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+body .settings-list,body .settings-row,body .settings-copy,body .sys-row>div{min-width:0}
+body .settings-copy{flex:1}.settings-copy small{overflow-wrap:anywhere}
+body .settings-row{gap:10px!important}.settings-row .settings-icon{flex:0 0 38px}
+body .sys-row{align-items:center;gap:12px;flex-wrap:wrap}
+body .sys-row>div{flex:1 1 170px}body .sys-row>.btn{flex:0 0 auto}
+body #settingsRules>.card>.actions,body .mode-actions{display:flex;flex-wrap:wrap;gap:9px}
+body #settingsRules .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+body #reportTable td.good{background:#dff4e7!important;color:#176b3a!important}
+body #reportTable td.bad{background:#ffe3e3!important;color:#9e2525!important}
+@media(max-width:360px){body .settings-row{padding:12px 10px}.settings-copy b{font-size:12px!important}.settings-copy small{font-size:10px!important}}
+@media print{
+ body,body *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+ body #reportTable td.good{background:#dff4e7!important;color:#176b3a!important}
+ body #reportTable td.bad{background:#ffe3e3!important;color:#9e2525!important}
+ body #reportTable td,body #reportTable th{border:1px solid #aaa!important}
+}
+/* W — کنتراست قوانین و جداسازی ساعت از نشانگر بومی */
+html[data-theme="dark"] body #finalPolicyAudit .item.partial{background:#382d20!important;border-color:#8e6c38!important;color:#f8eddc!important}
+html[data-theme="dark"] body #finalPolicyAudit .item.partial .muted{color:#e3d1b5!important}
+body .time-shell input[type="time"]{direction:ltr!important;text-align:left;padding-left:12px!important;padding-right:36px!important}
+body .time-shell .date-overlay{left:12px!important;right:auto!important;inset-inline-start:auto!important;direction:ltr;text-align:left;max-width:calc(100% - 48px)!important}

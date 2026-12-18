@@ -183,7 +183,7 @@
     const el = document.createElement('div');
     const kind = type === 'success' ? 'ok' : type === 'danger' ? 'err' : type === 'warn' ? 'warn' : '';
     el.className = 'toast ' + kind;
-    const icon = type === 'success' ? '✓' : type === 'danger' ? '!' : type === 'warn' ? '⚠' : 'ℹ';
+    const icon = type === 'success' ? '✓' : type === 'danger' ? '!' : type === 'warn' ? '!' : 'ℹ';
     el.innerHTML = `<i aria-hidden="true">${icon}</i><span></span>`;
     el.querySelector('span').textContent = String(msg == null ? '' : msg);
     host.appendChild(el);

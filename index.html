@@ -19,7 +19,7 @@
 <body>
 <a class="sr-only" href="#dashboard">پرش به محتوا</a>
 <header class="hero">
-  <button class="theme-quick" id="themeToggle" aria-label="تغییر حالت روشنایی" title="تغییر حالت روشن / تاریک">◐</button>
+  <button class="theme-quick" id="themeToggle" aria-label="تغییر حالت روشنایی" title="تغییر حالت روشن / تاریک"></button>
   <div class="brand-lockup">
     <span class="brand-logo" role="img" aria-label="نشان آرش: کمان‌گیر و کتاب"></span>
     <div class="brand-type">
@@ -30,7 +30,7 @@
   <div class="today" id="headerDate"></div><div class="workspace-chip" id="workspaceChip">فضای واقعی</div>
   <div class="hero-foot"><span class="hero-line"></span><span>STUDY WITH PURPOSE</span><span class="hero-line"></span></div>
 </header>
-<div class="scroll-toolbar" id="scrollToolbar"><span class="toolbar-brand" role="img" aria-label="ARASH"></span><span class="toolbar-current" id="toolbarCurrent">میز کار</span><span class="toolbar-mark">↗</span></div>
+<div class="scroll-toolbar" id="scrollToolbar"><span class="toolbar-brand" role="img" aria-label="ARASH"></span><button class="toolbar-theme" id="toolbarTheme" type="button" aria-label="تغییر تم"></button><span class="toolbar-mark">↗</span></div>
 <div class="menu-scrim" id="menuScrim"></div>
 
 <div class="more-scrim" id="moreScrim"></div>
@@ -84,7 +84,7 @@
 </section>
 <section class="page" id="calendar"><div class="card"><div class="item-top"><h2>تقویم</h2><div class="actions"><button class="btn alt sm" id="prevMonth">ماه قبل</button><button class="btn alt sm" id="nextMonth">ماه بعد</button><button class="btn sm" id="thisMonth">امروز</button></div></div><div id="monthLabel" style="text-align:center;margin:8px"></div><div id="monthGrid" class="grid"></div><h3 style="margin-top:16px">انتخاب روزهای هفته</h3><div id="calendarWeekStrip" class="weekstrip"></div></div></section>
 
-<section class="page" id="reports"><div class="card"><h2>گزارش هفتگی</h2><div class="field"><label for="reportDate">تاریخ شروع هفته (شنبه)</label><input type="date" id="reportDate"></div><p class="muted date-echo" id="reportDateFa">—</p><div class="actions"><button class="btn" id="makeReport">ساخت گزارش</button><button class="btn alt" id="printReport">چاپ یا ذخیره PDF</button></div><p class="muted">جدول از همان رکوردهایی ساخته می‌شود که در زنگ‌ها ثبت کرده‌ای: صفحات، تست‌ها و دقیقهٔ مفید. سبز = به ظرفیت رسیده، زرد = ناقص، قرمز = بدون پیشرفت.</p></div><div id="reportSummary"></div><div class="card"><div class="tablewrap" id="reportTable"></div></div><div class="card"><h3>اتصال به بخش‌های دیگر</h3><div class="actions"><button class="btn alt sm" data-goto="plan">برنامهٔ هفتگی</button><button class="btn alt sm" data-goto="resources">منابع</button><button class="btn alt sm" data-goto="mistakes">اشتباهات</button><button class="btn alt sm" data-goto="charts">نمودارها</button></div></div></section>
+<section class="page" id="reports"><div class="card"><h2>گزارش هفتگی</h2><div class="field"><label for="reportDate">تاریخ شروع هفته (شنبه)</label><input type="date" id="reportDate"></div><p class="muted date-echo" id="reportDateFa">—</p><div class="actions"><button class="btn" id="makeReport">ساخت گزارش</button><button class="btn alt" id="printReport">چاپ یا ذخیره PDF</button></div><p class="muted">جدول از همان رکوردهایی ساخته می‌شود که در زنگ‌ها ثبت کرده‌ای: صفحات، تست‌ها و دقیقهٔ مفید. سبز = دارای عملکرد ثبت‌شده، حتی یک صفحه؛ قرمز = بدون پیشرفت.</p></div><div id="reportSummary"></div><div class="card"><div class="tablewrap" id="reportTable"></div></div><div class="card"><h3>اتصال به بخش‌های دیگر</h3><div class="actions"><button class="btn alt sm" data-goto="plan">برنامهٔ هفتگی</button><button class="btn alt sm" data-goto="resources">منابع</button><button class="btn alt sm" data-goto="mistakes">اشتباهات</button><button class="btn alt sm" data-goto="charts">نمودارها</button></div></div></section>
 <section class="page" id="settings"><div class="settings-intro"><span class="eyebrow">ARASH PRO · تنظیمات</span><h2>تنظیمات برنامه</h2><p class="muted">هر بخش در صفحهٔ جداگانه باز می‌شود.</p></div>
 <div class="settings-list">
 <button class="settings-row" data-settings-page="plan"><span class="settings-icon">◷</span><span class="settings-copy"><b>برنامه‌ریزی و زمان‌بندی</b><small>۹ زنگ اصلی، زنگ‌های جبرانی و زمان هر روز</small></span><span class="settings-chevron">‹</span></button>
