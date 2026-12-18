@@ -1,7 +1,8 @@
 /* ARASH Pro — Service Worker
-   راهبرد: پیش‌بارگذاری پوستهٔ برنامه و پاسخ آفلاین از کش.
-   با هر تغییر نسخه، CACHE را بالا ببر تا کاربر نسخهٔ تازه بگیرد. */
-const CACHE = 'arash-pro-v2.0.0';
+   راهبرد: پوستهٔ برنامه از کش، دارایی‌ها «کش + تازه‌سازی پس‌زمینه».
+   با هر انتشار، VER را بالا ببر؛ کلید کش از همین ساخته می‌شود. */
+const VER = '2.1.0';
+const CACHE = 'arash-pro-v' + VER;
 const ASSETS = [
   './',
   './index.html',
@@ -10,15 +11,19 @@ const ASSETS = [
   './system.js',
   './data.js',
   './ui.js',
+  './boot.js',
   './manifest.webmanifest',
-  './icon.svg',
-  './icon-192.png',
-  './icon-512.png'
+  './brand/icon-dark.png',
+  './brand/icon-light.png',
+  './brand/icon-dark-192.png',
+  './brand/wordmark-dark.png',
+  './brand/wordmark-light.png'
 ];
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE).then(c => c.addAll(ASSETS))
+    caches.open(CACHE)
+      .then(c => Promise.all(ASSETS.map(a => c.add(a).catch(() => null))))
   );
 });
 
@@ -34,24 +39,30 @@ self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
 
-  // صفحات: شبکه اول، آفلاین از کش
+  // صفحه‌ها: شبکه اول، آفلاین از کش
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req).then(res => {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put('./index.html', copy));
         return res;
-      }).catch(() => caches.match('./index.html'))
+      }).catch(() => caches.match('./index.html').then(hit => hit || caches.match('./')))
     );
     return;
   }
-  // دارایی‌ها: کش اول
+
+  // دارایی‌ها: از کش بده، هم‌زمان تازه کن (نسخهٔ کهنه تا ابد نمی‌ماند)
   event.respondWith(
-    caches.match(req).then(hit => hit || fetch(req).then(res => {
-      const copy = res.clone();
-      caches.open(CACHE).then(c => c.put(req, copy));
-      return res;
-    }).catch(() => hit))
+    caches.match(req).then(hit => {
+      const fresh = fetch(req).then(res => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then(c => c.put(req, copy)).catch(() => null);
+        }
+        return res;
+      }).catch(() => hit);
+      return hit || fresh;
+    })
   );
 });
 

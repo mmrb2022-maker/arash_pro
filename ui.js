@@ -6,7 +6,7 @@
 (() => {
  'use strict';
 
- const { demoMode, safeStorage, stores, days, uid, ready, openDB, all, get, put, del, clear, replaceAll, setting, localDate, dayIndex, clockMinutes, validTimeRange, validWholeCount, validISODate, weekStart, slotActiveOn, hasOverlap, defaultMakeupSlot, makeupConfig, dayCounts, dailyParts, weeklyPreset, buildPresetSlots, slotsForDate, mistakeStateAt, resourceProgressTotals, chartActivityTotals, chartHeatmapActivity, reportRecordHasProgress, autoAllocateBacklog, ensurePastRecords, checksum, normalizeBackupStores, validateBackupData, seedDemoData, presetCapacity, slotMinutes, J_MONTHS, faNum, isoJalali, jalaliISO, jMonthLength, addJalaliMonths, jalaliMonthRange, formatJalali, formatGregorian } = window.ARASH;
+ const { demoMode, safeStorage, stores, days, uid, ready, openDB, all, get, put, del, clear, replaceAll, setting, localDate, dayIndex, clockMinutes, validTimeRange, validWholeCount, validISODate, weekStart, slotActiveOn, hasOverlap, defaultMakeupSlot, makeupConfig, dayCounts, dailyParts, weeklyPreset, buildPresetSlots, slotsForDate, mistakeStateAt, resourceProgressTotals, chartActivityTotals, chartHeatmapActivity, reportRecordHasProgress, autoAllocateBacklog, ensurePastRecords, checksum, fingerprint, verifyFingerprint, validId, putMany, delMany, normalizeBackupStores, validateBackupData, seedDemoData, presetCapacity, slotMinutes, J_MONTHS, faNum, isoJalali, jalaliISO, jMonthLength, addJalaliMonths, jalaliMonthRange, formatJalali, formatGregorian } = window.ARASH;
 
  /* ---------- وضعیت محلی رابط ---------- */
  const $ = id => document.getElementById(id);
@@ -40,6 +40,12 @@ function faPct(n, digits = 1) {
   } [c]))
  }
 
+/* هر مقداری که داخل attribute می‌رود باید از این‌جا بگذرد؛ esc تنها برای متن است.
+   باگ اثبات‌شده: شناسهٔ رکورد از فایل پشتیبان می‌توانست از attribute بیرون بزند. */
+function attr(v) {
+  return esc(v).replace(/`/g, '&#96;')
+ }
+
 /* بازخورد: لایهٔ سیستم (توست/دیالوگ) — alert/confirm/prompt حذف شد (A1–A3) */
 function _faMsg(msg) { return window.__arashFaText ? window.__arashFaText(msg) : msg }
 
@@ -47,6 +53,35 @@ function notify(msg, type) {
   const t = _faMsg(msg)
   if (window.ARASHUI) return window.ARASHUI.notify(t, type || 'info')
   alert(t)
+ }
+
+/* خطای فیلد: مقدار کاربر پاک نمی‌شود؛ کنار همان فیلد توضیح می‌آید
+   (پیش‌تر فیلد بی‌صدا به مقدار قبلی برمی‌گشت و فقط یک توست عمومی می‌آمد). */
+function fieldError(id, msg) {
+  const el = $(id);
+  if (!el) { notify(msg, 'danger', 5000); return false; }
+  el.setAttribute('aria-invalid', 'true');
+  el.classList.add('field-invalid');
+  let hint = el.parentElement.querySelector('.field-msg[data-for="' + id + '"]');
+  if (!hint) {
+    hint = document.createElement('small');
+    hint.className = 'field-msg';
+    hint.dataset.for = id;
+    hint.setAttribute('role', 'alert');
+    el.parentElement.appendChild(hint);
+  }
+  hint.textContent = msg;
+  try { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch {}
+  notify(msg, 'danger', 5000);
+  return false;
+ }
+
+function clearFieldErrors(scope) {
+  (scope || document).querySelectorAll('.field-invalid').forEach((el) => {
+    el.classList.remove('field-invalid');
+    el.removeAttribute('aria-invalid');
+  });
+  (scope || document).querySelectorAll('.field-msg').forEach((el) => el.remove());
  }
 
 function ask(msg, opts) {
@@ -61,12 +96,31 @@ function askInput(msg, def, opts) {
   return prompt(t, def)
  }
 
-let chartRange = 30,
-  chartDemo = false;
+let chartRange = 30;
 
-function showPage(p) {
+const PAGE_IDS = Array.from(document.querySelectorAll('.page')).map(x => x.id);
+let currentPage = 'dashboard';
+
+function pageFromHash() {
+  const h = (location.hash || '').replace(/^#\/?/, '');
+  return PAGE_IDS.includes(h) ? h : null
+ }
+
+/* showPage تنها مسیر تغییر صفحه است: کلاس‌ها، برچسب نوار و آدرس، همه یک‌جا. */
+function showPage(p, opts = {}) {
+  if (!PAGE_IDS.includes(p)) p = 'dashboard';
+  currentPage = p;
   setMenu(false);
   document.querySelectorAll('.page').forEach(x => x.classList.toggle('active', x.id === p));
+  updateToolbar();
+  if (!opts.silent) {
+    /* دکمهٔ بازگشت مرورگر باید صفحهٔ قبلی را برگرداند، نه اپ را ببندد */
+    const target = '#' + p;
+    if (location.hash !== target) {
+      try { history.pushState({ page: p }, '', target); }
+      catch { location.hash = target; }
+    }
+  }
   if (window.ARASH_SYS) window.ARASH_SYS.afterPage(p);
   document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('active', x.dataset.page === p || ((p === 'settingsRules' || p === 'settingsAppearance') && x.dataset.page === 'settings')));
   document.querySelectorAll('#bottomNav [data-page]').forEach(x => x.classList.toggle('active', x.dataset.page === p || ((p === 'settingsRules' || p === 'settingsAppearance') && x.dataset.page === 'settings')));
@@ -78,6 +132,17 @@ function showPage(p) {
  }
 
 window.__arashShowPage = showPage;   /* برای میان‌برها و لایهٔ سیستم */
+
+window.addEventListener('popstate', () => {
+  const p = pageFromHash() || 'dashboard';
+  if (p !== currentPage) showPage(p, { silent: true });
+ });
+
+/* تغییر دستی هش (یا مسیر جایگزین وقتی pushState در file:// کار نمی‌کند) */
+window.addEventListener('hashchange', () => {
+  const p = pageFromHash();
+  if (p && p !== currentPage) showPage(p, { silent: true });
+ });
 
 $('nav').addEventListener('click', e => {
   let b = e.target.closest('button[data-page]');
@@ -167,13 +232,6 @@ $('closeMenu').onclick = () => setMenu(false);
 
 scrim.onclick = () => setMenu(false);
 
-const baseShowPage = showPage;
-
-showPage = function(p) {
-  baseShowPage(p);
-  updateToolbar()
- };
-
 let lastScroll = window.scrollY;
 
 window.addEventListener('scroll', () => {
@@ -245,7 +303,7 @@ async function applyPresetSchedule() {
   });
   $('presetScheduleStatus').textContent = 'برنامهٔ هفتگی ذخیره شد: ۱۲ بازهٔ روزانه، که بازه‌های ۱، ۲ و ۱۲ خالی مانده‌اند.';
   await render();
-  notify('برنامهٔ هفتگی جدید ذخیره شد. سوابق قبلی حفظ شدند.');
+  notify('برنامهٔ هفتگی جدید ذخیره شد. سوابق قبلی حفظ شدند.', 'success');
  }
 
 function renderWeeklyList(slots) {
@@ -256,7 +314,7 @@ function renderWeeklyList(slots) {
     let part = k + 1,
      slot = arr.find(s => s.start === t[0] && s.end === t[1]);
     if (!slot) return `<div class="part-row empty-part"><span class="part-no">${fa(part)}</span><span class="part-time" dir="ltr">${t[0]}–${t[1]}</span><b>${[1,2,12].includes(part)?'خالی':'بدون برنامه'}</b></div>`;
-    return `<div class="part-row"><span class="part-no">${fa(part)}</span><span class="part-time" dir="ltr">${esc(slot.start)}–${esc(slot.end)}</span><b>${esc(slot.subject)}</b><span class="pill ${slot.type==='کلاس'?'class-pill':''}">${esc(activityLabel(slot.type))}</span><span class="part-actions"><button class="btn alt sm" data-edit-slot="${slot.id}">ویرایش</button><button class="btn red sm" data-del-slot="${slot.id}">حذف</button></span></div>`
+    return `<div class="part-row"><span class="part-no">${fa(part)}</span><span class="part-time" dir="ltr">${esc(slot.start)}–${esc(slot.end)}</span><b>${esc(slot.subject)}</b><span class="pill ${slot.type==='کلاس'?'class-pill':''}">${esc(activityLabel(slot.type))}</span><span class="part-actions"><button class="btn alt sm" data-edit-slot="${attr(slot.id)}">ویرایش</button><button class="btn red sm" data-del-slot="${attr(slot.id)}">حذف</button></span></div>`
    }).join('');
    return `<details class="week-day" ${i===0?'open':''}><summary>${d}<span>${fa(arr.length)} زنگ</span></summary><div class="part-list">${rows}</div></details>`
   }).join('');
@@ -390,7 +448,22 @@ async function record(slot, timing = null) {
   let totalPages = slot.isMakeup ? (old?.makeupCompletedPages || 0) : (old?.pages || 0) + (old?.carriedPages || 0),
    totalTests = slot.isMakeup ? (old?.makeupCompletedTests || 0) : (old?.tests || 0) + (old?.carriedTests || 0),
    checked = !!old?.checked;
-  if (slot.type === 'کلاس' || slot.type === 'نهایی' || slot.type === 'برنامه شخصی') checked = await ask('این فعالیت انجام شد؟\n\nتأیید = انجام‌شده | لغو = انجام‌نشده');
+  if (slot.type === 'کلاس' || slot.type === 'نهایی' || slot.type === 'برنامه شخصی') {
+   /* دو گزینهٔ صریح به‌جای «ادامه می‌دهم» که معنای پرسش را گم می‌کرد */
+   if (window.ARASHUI && window.ARASHUI.choice) {
+    const picked = await window.ARASHUI.choice(`«${slot.subject}» (${slot.start}–${slot.end})\n\nاین فعالیت انجام شد؟`, [
+     { label: 'انجام شد', value: 'done', kind: 'primary' },
+     { label: 'انجام نشد', value: 'missed', kind: 'alt' }
+    ], { title: 'ثبت فعالیت', cancel: false });
+    if (picked === null || picked === undefined) return;
+    checked = picked === 'done';
+    if (!checked) {
+     notify('به‌عنوان انجام‌نشده ثبت شد؛ در فهرست عقب‌ماندگی می‌ماند.', 'warn', 4000);
+    }
+   } else {
+    checked = await ask('این فعالیت انجام شد؟', { title: 'ثبت فعالیت', confirm: 'انجام شد', cancel: 'انجام نشد' });
+   }
+  }
   else {
    if (slot.pages > 0) {
     let v = await askInput('مجموع صفحات انجام‌شده (ابتدا صفحات عقب‌مانده، سپس صفحات جدید)', String(totalPages));
@@ -423,6 +496,7 @@ async function record(slot, timing = null) {
    if (totalPages > assignedP || totalTests > assignedT) return notify(`مقدار انجام‌شده نمی‌تواند از تخصیص واقعی بیشتر باشد؛ سقف ثبت: ${fa(assignedP)} صفحه و ${fa(assignedT)} تست.`);
    let leftP = totalPages,
     leftT = totalTests;
+   const touched = [];
    for (let a of assigned) {
     let pTake = Math.min(a.pages || 0, leftP),
      tTake = Math.min(a.tests || 0, leftT);
@@ -430,13 +504,13 @@ async function record(slot, timing = null) {
     a.completedTests = tTake;
     leftP -= pTake;
     leftT -= tTake;
-    await put('allocations', a)
+    touched.push(a);
    }
+   if (touched.length) await putMany('allocations', touched);
   } else if (!binary) {
    // بازمحاسبهٔ تخصیص عقب‌ماندگی این زنگ هنگام ویرایش، به‌جای تکثیر رکوردها
-   for (const a of allocs.filter(a => a.makeupSlotId === slot.id && a.date === selectedDate)) {
-    await del('allocations', a.id)
-   }
+   const stale = allocs.filter(a => a.makeupSlotId === slot.id && a.date === selectedDate).map(a => a.id);
+   if (stale.length) await delMany('allocations', stale);
    allocs = allocs.filter(a => !(a.makeupSlotId === slot.id && a.date === selectedDate));
    const prior = (await all('records')).filter(r => r.id !== slot.id + '_' + selectedDate && r.subject === slot.subject && !r.isMakeup && (r.date < selectedDate || (r.date === selectedDate && String(r.slotSnapshot?.start || '') < slot.start)) && r.type !== 'کلاس' && r.type !== 'نهایی' && r.type !== 'برنامه شخصی').sort((a, b) => a.date.localeCompare(b.date) || String(a.slotSnapshot?.start || '').localeCompare(String(b.slotSnapshot?.start || '')));
    let leftP = totalPages,
@@ -571,7 +645,7 @@ async function submitTestSession(slot) {
   if (!(slot.tests > 0)) return notify('برای این زنگ تعداد تست برنامه‌ریزی نشده است.');
   const runId = slot.id + '_' + selectedDate;
   const prior = await get('testRuns', runId);
-  if (prior) return notify('نتیجهٔ تست‌های این زنگ قبلاً ثبت شده است. برای جلوگیری از دوباره‌شماری، ثبت مجدد مسدود شد.');
+  if (prior) return notify('نتیجهٔ تست‌های این زنگ قبلاً ثبت شده است. برای جلوگیری از دوباره‌شماری، ثبت مجدد مسدود شد.', 'warn');
   const startRaw = await askInput('شمارهٔ اولین تست این زنگ را وارد کن:', '1');
   if (startRaw === null) return;
   const start = Number(startRaw);
@@ -781,7 +855,7 @@ async function reviewAction(m, correct, slotId) {
  }
 
 async function deleteWithConfirm(store, id, msg) {
-  if (!await ask(msg)) return;
+  if (!await ask(msg, { title: 'حذف', danger: true, confirm: 'حذف می‌کنم', cancel: 'نگه دار' })) return;
   await del(store, id);
   await render()
  }
@@ -849,42 +923,45 @@ async function finalizeDay() {
   const missing = slots.filter(s => !byId.has(s.id));
   const done = slots.filter(s => byId.get(s.id)?.status === 'done').length;
   if (!await ask(`ثبت نهایی روز ${date}\n\nتعداد زنگ‌ها: ${slots.length}\nتکمیل‌شده: ${done}\nثبت‌نشده و منتقل‌شونده به عقب‌ماندگی: ${missing.length}\n\nادامه می‌دهی؟`)) return;
-  for (const slot of missing) {
-   const resource = slot.resourceId ? await get('resources', slot.resourceId) : null;
-   await put('records', {
-    id: slot.id + '_' + date,
-    date,
-    slotId: slot.id,
-    subject: slot.subject,
-    resourceId: slot.resourceId || null,
-    chapter: resource?.name || '',
-    type: slot.type,
-    isMakeup: !!slot.isMakeup,
-    plannedPages: slot.pages || 0,
-    plannedTests: slot.tests || 0,
-    pages: 0,
-    tests: 0,
-    carriedPages: 0,
-    carriedTests: 0,
-    checked: false,
-    status: 'missed',
-    slotSnapshot: {
-     id: slot.id,
-     day: slot.day,
+  /* نوشتن گروهی: پیش‌تر هر زنگ یک get + یک put جدا می‌گرفت (۱۲ زنگ → ۲۴ تراکنش) */
+  const resourceMap = new Map((await all('resources')).map(r => [r.id, r])),
+   newRecords = missing.map(slot => {
+    const resource = slot.resourceId ? resourceMap.get(slot.resourceId) : null;
+    return {
+     id: slot.id + '_' + date,
+     date,
+     slotId: slot.id,
      subject: slot.subject,
+     resourceId: slot.resourceId || null,
+     chapter: resource?.name || '',
      type: slot.type,
-     start: slot.start,
-     end: slot.end,
-     pages: slot.pages || 0,
-     tests: slot.tests || 0,
      isMakeup: !!slot.isMakeup,
-     resourceId: slot.resourceId || null
-    },
-    createdAt: Date.now(),
-    updatedAt: Date.now(),
-    finalizedMissing: true
+     plannedPages: slot.pages || 0,
+     plannedTests: slot.tests || 0,
+     pages: 0,
+     tests: 0,
+     carriedPages: 0,
+     carriedTests: 0,
+     checked: false,
+     status: 'missed',
+     slotSnapshot: {
+      id: slot.id,
+      day: slot.day,
+      subject: slot.subject,
+      type: slot.type,
+      start: slot.start,
+      end: slot.end,
+      pages: slot.pages || 0,
+      tests: slot.tests || 0,
+      isMakeup: !!slot.isMakeup,
+      resourceId: slot.resourceId || null
+     },
+     createdAt: Date.now(),
+     updatedAt: Date.now(),
+     finalizedMissing: true
+    };
    });
-  }
+  if (newRecords.length) await putMany('records', newRecords);
   const after = await all('records'),
    dayRows = after.filter(r => r.date === date),
    doneCount = dayRows.filter(r => r.status === 'done').length;
@@ -966,11 +1043,21 @@ async function completeFinalBacklog(recordId) {
  }
 
 /* (H4) هم‌آمیزی رندر: چند درخواست هم‌زمان، یک بازسازی DOM */
-let _renderInFlight = null;
+let _renderInFlight = null,
+ _renderDirty = false;
+/* هم‌آمیزی رندر + پرچم dirty: اگر در حین رندر، وضعیت تازه‌ای نوشته شود،
+   یک رندر دیگر در پایان اجرا می‌شود تا DOM هرگز کهنه نماند. */
 async function render() {
-  if (_renderInFlight) return _renderInFlight;
+  if (_renderInFlight) {
+   _renderDirty = true;
+   try { await _renderInFlight; } catch {}
+   if (!_renderDirty) return;
+   _renderDirty = false;
+   return render();
+  }
   _renderInFlight = (async () => { try { await renderNow(); } finally { _renderInFlight = null; } })();
-  return _renderInFlight;
+  await _renderInFlight;
+  if (_renderDirty) { _renderDirty = false; return render(); }
  }
 
 async function renderNow() {
@@ -984,11 +1071,11 @@ async function renderNow() {
   $('todaySlots').innerHTML = todaySlots.length ? todaySlots.map(s => slotHTML(s, recMap.get(s.id), mistakes, todaySlots, testRuns)).join('') : '<div class="empty">برای این روز زنگی برنامه‌ریزی نشده است.</div>';
   let source = $('mSourceSlot'),
    previous = source.value;
-  source.innerHTML = '<option value="">انتخاب نشده</option>' + slots.filter(s => s.type === 'تست').map(s => `<option value="${s.id}">${days[s.day]} · ${esc(s.subject)} · ${esc(s.start)}</option>`).join('');
+  source.innerHTML = '<option value="">انتخاب نشده</option>' + slots.filter(s => s.type === 'تست').map(s => `<option value="${attr(s.id)}">${days[s.day]} · ${esc(s.subject)} · ${esc(s.start)}</option>`).join('');
   if (previous && slots.some(s => s.id === previous && s.type === 'تست')) source.value = previous;
   let pr = $('pResource'),
    prv = pr.value;
-  pr.innerHTML = '<option value="">بدون منبع مرتبط</option>' + resources.map(r => `<option value="${r.id}">${esc(r.subject)} · ${esc(r.name)}</option>`).join('');
+  pr.innerHTML = '<option value="">بدون منبع مرتبط</option>' + resources.map(r => `<option value="${attr(r.id)}">${esc(r.subject)} · ${esc(r.name)}</option>`).join('');
   if (prv && resources.some(r => r.id === prv)) pr.value = prv;
   $('statSlots').textContent = fa(todaySlots.length);
   $('statDone').textContent = fa(todaySlots.filter(s => s.type === 'مرور' ? false : recMap.get(s.id)?.status === 'done').length);
@@ -1010,7 +1097,7 @@ async function renderNow() {
     p = tot.pages,
     t = tot.tests,
     pct = Math.min(100, Math.round(((r.pages ? p / r.pages : 0) + (r.tests ? t / r.tests : 0)) / ((r.pages ? 1 : 0) + (r.tests ? 1 : 0) || 1) * 100));
-   return `<div class="item"><div class="item-top"><b>${esc(r.name)}</b><span class="pill">${esc(r.subject)}</span></div><div class="progress"><span style="width:${pct}%"></span></div><div class="muted">صفحه ${fa(Math.min(p,r.pages))}/${fa(r.pages)} · تست ${fa(Math.min(t,r.tests))}/${fa(r.tests)} · ${faPct(pct)}</div><div class="actions"><button class="btn alt sm" data-edit-resource="${r.id}">ویرایش</button><button class="btn red sm" data-del-resource="${r.id}">حذف</button></div></div>`
+   return `<div class="item"><div class="item-top"><b>${esc(r.name)}</b><span class="pill">${esc(r.subject)}</span></div><div class="progress"><span style="width:${pct}%"></span></div><div class="muted">صفحه ${fa(Math.min(p,r.pages))}/${fa(r.pages)} · تست ${fa(Math.min(t,r.tests))}/${fa(r.tests)} · ${faPct(pct)}</div><div class="actions"><button class="btn alt sm" data-edit-resource="${attr(r.id)}">ویرایش</button><button class="btn red sm" data-del-resource="${attr(r.id)}">حذف</button></div></div>`
   }).join('') : '<div class="empty">هنوز منبعی ثبت نشده است.</div>';
   $('mistakeList').innerHTML = mistakes.length ? mistakes.sort((a, b) => b.createdAt - a.createdAt).map(m => `<div class="item"><div class="item-top"><b>${esc(m.subject)} · تست ${fa(m.number)}</b><span class="pill ${m.status==='correct'?'ok':'warn'}">${m.status==='correct'?'اصلاح‌شده':'باز'}</span></div><div class="muted">${esc(m.chapter)} · تعداد خطا: ${fa(m.errors||1)}${(m.errors||1)>1?' · ×'+fa(m.errors||1):''} · ${m.sourceSlotId?'متصل به زنگ تست':'بدون اتصال به زنگ'}</div><details><summary>تاریخچهٔ اشتباه و مرور</summary>${(m.history||[]).map(h=>`<div class="muted">${new Date(h.at).toLocaleString('fa-IR')} · ${h.kind==='review-correct'?'درست':h.kind==='review-wrong'?'دوباره غلط':h.kind==='test-slot-corrected'?'اصلاح نتیجهٔ تست':'ثبت خطا'}</div>`).join('')}</details></div>`).join('') : '<div class="empty">هنوز تست اشتباهی ثبت نشده است.</div>';
   await renderFinalBacklog();
@@ -1060,46 +1147,6 @@ function chartBarRows(rows) {
   return `<div class="chart-bars">${rows.map(x=>`<div class="chart-bar-row"><span class="chart-bar-label" title="${chartEsc(x.label)}">${chartEsc(x.label)}</span><div class="chart-bar-track"><div class="chart-bar-fill" style="width:${Math.max(0,Math.min(100,x.value))}%"></div></div><span class="chart-bar-value">${faPct(x.value)}</span></div>`).join('')}</div>`
  }
 
-function demoChartData() {
-  let names = ['حسابان', 'هندسه', 'گسسته', 'فیزیک', 'شیمی'],
-   pages = [120, 80, 60, 210, 190],
-   pageTotals = [537, 249, 176, 600, 660],
-   tests = [480, 300, 240, 1050, 750],
-   testTotals = [3300, 1764, 1803, 4400, 3000];
-  let dates = [];
-  for (let i = chartRange - 1; i >= 0; i--) {
-   let d = new Date();
-   d.setDate(d.getDate() - i);
-   dates.push(localDate(d))
-  }
-  let p = dates.map((_, i) => [20, 35, 0, 48, 62, 28, 12, 55, 40, 0, 65, 30, 50, 72][i % 14]),
-   t = dates.map((_, i) => [90, 130, 0, 160, 210, 100, 50, 180, 140, 0, 230, 110, 175, 260][i % 14]);
-  return {
-   names,
-   pages,
-   pageTotals,
-   tests,
-   testTotals,
-   dates,
-   p,
-   t,
-   mistakes: {
-    open: 24,
-    correct: 14,
-    repeated: 9,
-    events: dates.map((_, i) => [2, 1, 0, 3, 2, 1, 0, 2, 4, 1, 0, 3, 2, 1][i % 14])
-   },
-   planned: {
-    pages: 50,
-    donePages: 40,
-    tests: 200,
-    doneTests: 150,
-    sessions: 8,
-    doneSessions: 6
-   }
-  }
- }
-
 async function renderCharts() {
   let [resources, records, mistakes, slots, allocs] = await Promise.all(['resources', 'records', 'mistakes', 'slots', 'allocations'].map(all));
   let d0 = new Date();
@@ -1111,7 +1158,6 @@ async function renderCharts() {
   let data;
   {
    $('chartsModeNote').textContent = demoMode ? 'فضای آزمایشی · محاسبه‌شده از منابع و فعالیت نمونه.' : 'فضای واقعی · محاسبه‌شده از منابع و سابقهٔ فعالیت تو.';
-   $('chartDemoToggle').textContent = 'محاسبه بر اساس داده‌های واقعی';
    let pagesDone = 0,
     testsDone = 0;
    for (let r of resources) {
@@ -1229,7 +1275,7 @@ async function renderCharts() {
    dt.setDate(dt.getDate() - i);
    heatDates.push(localDate(dt))
   }
-  let heatVals = chartDemo ? heatDates.map((_, i) => [0, 1, 2, 3, 4, 1, 2, 0, 3, 4, 2, 1][i % 12]) : heatDates.map(dt => {
+  let heatVals = heatDates.map(dt => {
    let rs = records.filter(r => r.date === dt);
    return chartHeatmapActivity(rs)
   });
@@ -1253,11 +1299,6 @@ function hasCapacity(s) {
   return Number(s?.pages) > 0 || Number(s?.tests) > 0
  }
 
-function slotCap(s) {
-  return Number(s?.pages) || 0
- }
-
-/* اگر ظرفیت تعیین نشده باشد، مقدار پیشنهادی از طول زنگ ساخته می‌شود */
 const capCfg = { pagesPer75: 10, testsPer75: 3 };
 
 function capacitySuggestion(s) {
@@ -1273,7 +1314,7 @@ function capacityLineHTML(s) {
    const sug = capacitySuggestion(s),
     isOld = s.preset || (s.createdAt && s.createdAt < Date.now() - 86400000),
     label = isOld ? 'پیشنهاد ظرفیت' : 'تعیین ظرفیت';
-   return `<div class="muted cap-missing">ظرفیت تعیین نشده <button class="btn alt sm" data-capacity="${s.id}" data-sug="${sug.pages},${sug.tests}">${label}</button></div>`
+   return `<div class="muted cap-missing">ظرفیت تعیین نشده <button class="btn alt sm" data-capacity="${attr(s.id)}" data-sug="${sug.pages},${sug.tests}">${label}</button></div>`
   }
   return `<div class="muted">برنامه: ${fa(s.pages)} صفحه · ${fa(s.tests)} تست</div>`
  }
@@ -1328,7 +1369,7 @@ function slotHTML(s, r, mistakes, daySlots = [], testRuns = []) {
      : `${fa(doneT)} از ${fa(capT)} تست · ${faPct(pctP, 0)}`;
    capBar = `<div class="progress slot-progress"><span style="width:${Math.max(0, Math.min(100, pctP))}%"></span></div><div class="muted slot-progress-note">${label}</div>`;
   }
-  return `<div class="item ${cls}"><div class="item-top"><b>${esc(s.subject)} · ${esc((s.isMakeup?'جبرانی / ':'')+activityLabel(s.type))}</b><span class="pill" dir="ltr">${esc(s.start)}–${esc(s.end)}</span></div>${r?.effectiveMs?`<div class="muted timer-line">⏱ ${fa(Math.round(r.effectiveMs/60000))} دقیقهٔ مفید${r.pagesPerHour ? ` · سرعت ${fa(r.pagesPerHour)} صفحه در ساعت` : (r.effectiveMs ? ' · صفحه‌ای ثبت نشده' : '')}</div>`:''}${capacityLineHTML(s)}${capBar}${r?`<div class="muted">عملکرد: ${s.isMakeup?`${fa(r.makeupCompletedPages||0)} صفحه از تخصیص جبرانی · ${fa(r.makeupCompletedTests||0)} تست از تخصیص جبرانی`:`${fa(r.pages)} صفحه + ${fa(r.carriedPages||0)} مانده قدیمی · ${fa(r.tests)} تست + ${fa(r.carriedTests||0)} مانده قدیمی`} · ${r.checked?'تکمیل‌شده':''}</div>`:''}<div class="actions">${s.type!=='مرور'?`<button class="btn sm" data-record="${s.id}">ثبت / ویرایش عملکرد</button>`:''}${s.type!=='مرور'?`<button class="btn alt sm" data-timer-start="${s.id}">${timerIsFor(s.id)?'در حال تمرکز…':'شروع تمرکز'}</button>`:''}${s.type==='تست'?(testRuns.some(x=>x.id===s.id+'_'+selectedDate)?`<button class="btn alt sm" data-test-edit="${s.id}">ویرایش نتیجهٔ تست‌ها</button>`:`<button class="btn alt sm" data-test-submit="${s.id}">ثبت نتیجهٔ تک‌تک تست‌ها</button>`):''}${s.isMakeup?`<button class="btn alt sm" data-assign="${s.id}">تخصیص تکلیف قدیمی</button>`:''}</div>${s.type==='مرور'?`<details open><summary>تکلیف مرور · ${fa(task.length)} تست باقی‌مانده از ${fa(assigned.length)} تست این زنگ</summary>${task.length?task.map(m=>`<div class="item"><b>تست ${fa(m.number)}</b> · ${esc(m.chapter)} <span class="muted">خطا ${fa(mistakeStateAt(m,new Date(selectedDate+'T'+s.start+':00').getTime()).errors)} بار${mistakeStateAt(m,new Date(selectedDate+'T'+s.start+':00').getTime()).errors>1?' · ×'+fa(mistakeStateAt(m,new Date(selectedDate+'T'+s.start+':00').getTime()).errors):''}</span><div class="actions"><button class="btn sm" data-correct="${m.id}" data-review-slot="${s.id}">درست زدم</button><button class="btn alt sm" data-wrong="${m.id}" data-review-slot="${s.id}">اشتباه شد</button></div></div>`).join(''):assigned.length?'<div class="muted">تکالیف ثبت‌شده یا حل‌نشده، در زنگ مرور بعدی در اولویت می‌مانند.</div>':'<div class="muted">برای این زنگ اشتباهی در صف نیست.</div>'}</details>`:''}</div>`
+  return `<div class="item ${cls}"><div class="item-top"><b>${esc(s.subject)} · ${esc((s.isMakeup?'جبرانی / ':'')+activityLabel(s.type))}</b><span class="pill" dir="ltr">${esc(s.start)}–${esc(s.end)}</span></div>${r?.effectiveMs?`<div class="muted timer-line">⏱ ${fa(Math.round(r.effectiveMs/60000))} دقیقهٔ مفید${r.pagesPerHour ? ` · سرعت ${fa(r.pagesPerHour)} صفحه در ساعت` : (r.effectiveMs ? ' · صفحه‌ای ثبت نشده' : '')}</div>`:''}${capacityLineHTML(s)}${capBar}${r?`<div class="muted">عملکرد: ${s.isMakeup?`${fa(r.makeupCompletedPages||0)} صفحه از تخصیص جبرانی · ${fa(r.makeupCompletedTests||0)} تست از تخصیص جبرانی`:`${fa(r.pages)} صفحه + ${fa(r.carriedPages||0)} مانده قدیمی · ${fa(r.tests)} تست + ${fa(r.carriedTests||0)} مانده قدیمی`} · ${r.checked?'تکمیل‌شده':''}</div>`:''}<div class="actions">${s.type!=='مرور'?`<button class="btn sm" data-record="${attr(s.id)}">ثبت / ویرایش عملکرد</button>`:''}${s.type!=='مرور'?`<button class="btn alt sm" data-timer-start="${attr(s.id)}">${timerIsFor(s.id)?'در حال تمرکز…':'شروع تمرکز'}</button>`:''}${s.type==='تست'?(testRuns.some(x=>x.id===s.id+'_'+selectedDate)?`<button class="btn alt sm" data-test-edit="${attr(s.id)}">ویرایش نتیجهٔ تست‌ها</button>`:`<button class="btn alt sm" data-test-submit="${attr(s.id)}">ثبت نتیجهٔ تک‌تک تست‌ها</button>`):''}${s.isMakeup?`<button class="btn alt sm" data-assign="${attr(s.id)}">تخصیص تکلیف قدیمی</button>`:''}</div>${s.type==='مرور'?`<details open><summary>تکلیف مرور · ${fa(task.length)} تست باقی‌مانده از ${fa(assigned.length)} تست این زنگ</summary>${task.length?task.map(m=>`<div class="item"><b>تست ${fa(m.number)}</b> · ${esc(m.chapter)} <span class="muted">خطا ${fa(mistakeStateAt(m,new Date(selectedDate+'T'+s.start+':00').getTime()).errors)} بار${mistakeStateAt(m,new Date(selectedDate+'T'+s.start+':00').getTime()).errors>1?' · ×'+fa(mistakeStateAt(m,new Date(selectedDate+'T'+s.start+':00').getTime()).errors):''}</span><div class="actions"><button class="btn sm" data-correct="${attr(m.id)}" data-review-slot="${attr(s.id)}">درست زدم</button><button class="btn alt sm" data-wrong="${attr(m.id)}" data-review-slot="${attr(s.id)}">اشتباه شد</button></div></div>`).join(''):assigned.length?'<div class="muted">تکالیف ثبت‌شده یا حل‌نشده، در زنگ مرور بعدی در اولویت می‌مانند.</div>':'<div class="muted">برای این زنگ اشتباهی در صف نیست.</div>'}</details>`:''}</div>`
  }
 
 async function renderBacklog(slots, records) {
@@ -1366,7 +1407,7 @@ async function addMakeup() {
   if (!subject || !validTimeRange(start, end)) return notify('ابتدا درس و ساعت معتبر این زنگ را در تنظیمات وارد و ذخیره کن.');
   if (!validWholeCount(pages) || !validWholeCount(tests) || (!pages && !tests)) return notify('برای زنگ انتخاب‌شده حداقل یک ظرفیت مثبت و عدد صحیح صفحه یا تست تعیین کن.');
   let allSlots = await all('slots');
-  if (allSlots.filter(x => x.isMakeup && x.day === day).length >= 3) return notify('برای این روز هر سه جایگاه جبرانی قبلاً ساخته شده‌اند.');
+  if (allSlots.filter(x => x.isMakeup && x.day === day).length >= 3) return notify('برای این روز هر سه جایگاه جبرانی قبلاً ساخته شده‌اند.', 'warn');
   if (allSlots.some(x => x.isMakeup && x.day === day && x.makeupIndex === index)) return notify('این زنگ جبرانی قبلاً ساخته شده است؛ برای تغییر تنظیمات ابتدا زنگ موجود را حذف کن.');
   if (hasOverlap(allSlots, day, start, end)) return notify('ساعت این زنگ با یکی از زنگ‌های همان روز یا روز مجاور تداخل دارد.');
   await put('slots', {
@@ -1391,7 +1432,7 @@ async function addMakeup() {
   }
   await autoAllocateBacklog(targetDate);
   await render();
-  notify('زنگ جبرانی از تنظیمات مستقل ساخته شد.');
+  notify('زنگ جبرانی از تنظیمات مستقل ساخته شد.', 'success');
  }
 
 async function assignMakeup(slotId) {
@@ -1420,7 +1461,7 @@ async function renderMakeups() {
     at = aa.reduce((n, a) => n + (a.tests || 0), 0),
     cp = aa.reduce((n, a) => n + (a.completedPages || 0), 0),
     ct = aa.reduce((n, a) => n + (a.completedTests || 0), 0);
-   return `<div class="item"><div class="row"><b>${days[s.day]} · زنگ ${fa((s.makeupIndex??0)+1)} · ${esc(s.subject)}</b><span class="pill" dir="ltr">${esc(s.start)}–${esc(s.end)}</span></div><div class="muted">${esc(activityLabel(s.type))} · ظرفیت ${fa(s.pages)} صفحه / ${fa(s.tests)} تست</div><div class="muted">تخصیص‌یافته: ${fa(ap)} صفحه و ${fa(at)} تست · انجام‌شده: ${fa(cp)} صفحه و ${fa(ct)} تست</div><div class="actions"><button class="btn alt sm" data-assign="${s.id}">تخصیص خودکار عقب‌ماندگی</button><button class="btn red sm" data-del-slot="${s.id}">حذف زنگ جبرانی</button></div></div>`
+   return `<div class="item"><div class="row"><b>${days[s.day]} · زنگ ${fa((s.makeupIndex??0)+1)} · ${esc(s.subject)}</b><span class="pill" dir="ltr">${esc(s.start)}–${esc(s.end)}</span></div><div class="muted">${esc(activityLabel(s.type))} · ظرفیت ${fa(s.pages)} صفحه / ${fa(s.tests)} تست</div><div class="muted">تخصیص‌یافته: ${fa(ap)} صفحه و ${fa(at)} تست · انجام‌شده: ${fa(cp)} صفحه و ${fa(ct)} تست</div><div class="actions"><button class="btn alt sm" data-assign="${attr(s.id)}">تخصیص خودکار عقب‌ماندگی</button><button class="btn red sm" data-del-slot="${attr(s.id)}">حذف زنگ جبرانی</button></div></div>`
   }).join('') : '<div class="empty">هنوز زنگ جبرانی ساخته نشده است.</div>'
  }
 
@@ -1494,18 +1535,16 @@ async function saveSettings() {
   let requestedStart = $('sStartDate').value || old.startDate || localDate();
   if (!validISODate(requestedStart)) return notify('تاریخ شروع برنامه معتبر نیست.');
   const capP = Number($('sPresetPages')?.value), capT = Number($('sPresetTests')?.value);
+  clearFieldErrors(document.getElementById('settingsRules'));
   if ($('sPresetPages') && (!Number.isInteger(capP) || capP < 1 || capP > 200)) {
-   $('sPresetPages').value = String(old.presetPagesPer75 || capCfg.pagesPer75 || 10);
-   return notify('ظرفیت پیش‌فرض صفحه (هر ۷۵ دقیقه) باید عددی صحیح بین ۱ و ۲۰۰ باشد.');
+   return fieldError('sPresetPages', 'ظرفیت پیش‌فرض صفحه باید عددی صحیح بین ۱ و ۲۰۰ باشد (مقدار فعلی: ' + fa(capP || 0) + ').');
   }
   if ($('sPresetTests') && (!Number.isInteger(capT) || capT < 0 || capT > 100)) {
-   $('sPresetTests').value = String(old.presetTestsPer75 ?? capCfg.testsPer75 ?? 3);
-   return notify('ظرفیت پیش‌فرض تست (هر ۷۵ دقیقه) باید عددی صحیح بین ۰ و ۱۰۰ باشد.');
+   return fieldError('sPresetTests', 'ظرفیت پیش‌فرض تست باید عددی صحیح بین ۰ و ۱۰۰ باشد (مقدار فعلی: ' + fa(capT || 0) + ').');
   }
   const goalRaw = Number($('sFocusGoal')?.value);
   if ($('sFocusGoal') && (!Number.isInteger(goalRaw) || goalRaw < 5 || goalRaw > 600)) {
-   $('sFocusGoal').value = String(old.focusGoalMinutes || focusGoal || 90);
-   return notify('هدف دقیقهٔ مفید باید عددی صحیح بین ۵ و ۶۰۰ باشد.');
+   return fieldError('sFocusGoal', 'هدف دقیقهٔ مفید باید عددی صحیح بین ۵ و ۶۰۰ باشد (مقدار فعلی: ' + fa(goalRaw || 0) + ').');
   }
   setFocusGoal(Number.isInteger(goalRaw) && goalRaw >= 5 ? goalRaw : (old.focusGoalMinutes || 90));
   let s = {
@@ -1683,11 +1722,12 @@ async function exportBackup() {
    stores: {}
   };
   for (let s of stores) data.stores[s] = await all(s);
-  let raw = JSON.stringify(data),
-   envelope = {
-    ...data,
-    checksum: checksum(raw)
-   };
+  /* اثر انگشت تازه: SHA-256 روی JSON با کلیدهای مرتب (تغییر ترتیب کلیدها
+     دیگر فایل را «دست‌کاری‌شده» نشان نمی‌دهد) */
+  let envelope = {
+   ...data,
+   checksum: await fingerprint(data)
+  };
   /* (H7) خروجی بدون محافظت، در دست هر کسی که فایل را بگیرد خواناست.
      پیش‌فرض پیشنهادی: رمزدار. انتخاب با کاربر است. */
   let out = envelope, suffix = '';
@@ -1702,7 +1742,6 @@ async function exportBackup() {
     if (pw === null) return notify('خروجی لغو شد.', 'warn');
     if (String(pw).length < 8) return notify('رمز کوتاه‌تر از ۸ نویسه بود؛ خروجی لغو شد.', 'danger');
     try {
-     const boxed = await window.ARASHUI.encrypt ? null : null;
      const enc = await window.ARASH_SYS.encryptBackup(JSON.stringify(envelope), String(pw));
      out = { app: 'ARASH Pro', version: 3, encrypted: true, createdAt: new Date().toISOString(), checksum: checksum(JSON.stringify(envelope)), ...enc };
      suffix = '_ramz';
@@ -1744,7 +1783,7 @@ async function requestPersistence() {
    let ok = await navigator.storage.persist();
    $('storageStatus').textContent = ok ? 'کروم نگهداری پایدار را قبول کرد؛ ولی پاک‌کردن دستی دادهٔ مرورگر همچنان اطلاعات را حذف می‌کند.' : 'کروم اجازهٔ نگهداری پایدار نداد؛ پشتیبان JSON را مرتب بگیر.'
   } catch (e) {
-   notify('درخواست ناموفق بود: ' + e.message)
+   notify('درخواست ناموفق بود: ' + e.message, 'danger')
   }
  }
 
@@ -1768,10 +1807,10 @@ async function importBackup() {
    normalizeBackupStores(data);
    for (let s of stores) {
     if (data.version === 1 && s === 'allocations') data.stores[s] = [];
-    if (!Array.isArray(data.stores[s])) throw Error('ساختار بخش نامعتبر است: ' + s + ' is invalid.');
+    if (!Array.isArray(data.stores[s])) throw Error('ساختار بخش «' + s + '» در فایل پشتیبان نامعتبر است.');
     let ids = new Set();
     for (let x of data.stores[s]) {
-     if (!x || typeof x.id !== 'string' || ids.has(x.id)) throw Error('شناسهٔ یک رکورد نامعتبر یا تکراری است.');
+     if (!x || !validId(x.id) || ids.has(x.id)) throw Error('شناسهٔ یک رکورد نامعتبر یا تکراری است.');
      ids.add(x.id)
     }
    }
@@ -1782,48 +1821,64 @@ async function importBackup() {
      ...data
     };
     delete copy.checksum;
-    if (checksum(JSON.stringify(copy)) !== data.checksum) throw Error('بررسی سلامت فایل شکست خورد؛ ممکن است فایل تغییر کرده یا ناقص باشد.')
+    if (!await verifyFingerprint(copy, data.checksum)) throw Error('بررسی سلامت فایل شکست خورد؛ ممکن است فایل تغییر کرده یا ناقص باشد.')
    }
    if (!await ask('بازیابی، اطلاعات فعلی را جایگزین می‌کند. ابتدا پشتیبان بگیر. ادامه می‌دهی؟')) return;
    await replaceAll(data);
    
    await render();
    await renderCalendar();
-   notify('بازیابی با موفقیت انجام شد.')
+   notify('بازیابی با موفقیت انجام شد.', 'success')
   } catch (e) {
-   notify('بازیابی ناموفق بود: ' + e.message)
+   notify('بازیابی ناموفق بود: ' + e.message, 'danger', 6000)
   }
  }
 
 async function editSlot(id) {
   let s = await get('slots', id);
   if (!s) return;
-  let subject = await askInput('نام درس', s.subject);
-  if (subject === null) return;
-  let resources = await all('resources'),
-   resourceLabel = resources.map((r, i) => `${i+1}. ${r.subject} · ${r.name}`).join('\n');
-  let resourceChoice = await askInput('شمارهٔ منبع مرتبط (blank = none):\n' + resourceLabel, resources.findIndex(r => r.id === s.resourceId) >= 0 ? String(resources.findIndex(r => r.id === s.resourceId) + 1) : '');
-  if (resourceChoice === null) return;
-  let resourceId = resourceChoice.trim() ? resources[Number(resourceChoice) - 1]?.id || null : null;
-  if (resourceChoice.trim() && !resourceId) return notify('شمارهٔ منبع معتبر نیست.');
-  if (resourceId && resources.find(r => r.id === resourceId).subject !== (subject.trim() || s.subject)) return notify('درس زنگ باید با درس منبع یکسان باشد.');
-  let type = await askInput('نوع فعالیت: مطالعه، تست، مرور، نهایی، کلاس یا شخصی', s.type);
-  if (type === null) return;
-  if (!['مطالعه', 'تست', 'مرور', 'نهایی', 'کلاس', 'برنامه شخصی'].includes(type)) return notify('نوع فعالیت معتبر نیست.');
-  let start = await askInput('زمان شروع (ساعت:دقیقه)', s.start);
-  if (start === null) return;
-  let end = await askInput('زمان پایان (ساعت:دقیقه)', s.end);
-  if (end === null) return;
-  if (!validTimeRange(start, end)) return notify('بازهٔ زمانی معتبر نیست.');
-  if (hasOverlap(await all('slots'), s.day, start, end, s.id)) return notify('این بازهٔ زمانی با زنگ دیگری در همین روز تداخل دارد.');
-  let pagesRaw = await askInput('صفحات برنامه‌ریزی‌شده', s.pages || 0);
-  if (pagesRaw === null) return;
-  let pages = Number(pagesRaw);
-  if (!validWholeCount(pages)) return notify('تعداد صفحات باید عدد صحیح و غیرمنفی باشد.');
-  let testsRaw = await askInput('تست‌های برنامه‌ریزی‌شده', s.tests || 0);
-  if (testsRaw === null) return;
-  let tests = Number(testsRaw);
-  if (!validWholeCount(tests)) return notify('تعداد تست‌ها باید عدد صحیح و غیرمنفی باشد.');
+  const resources = await all('resources'),
+   allSlots = await all('slots');
+  const TYPES = ['مطالعه', 'تست', 'مرور', 'نهایی', 'کلاس', 'برنامه شخصی'];
+  const NONE = '__none__';
+  if (!(window.ARASHUI && window.ARASHUI.form)) { notify('ویرایش در دسترس نیست.', 'danger'); return; }
+  /* یک شیت، یک ذخیره — پیش‌تر هفت دیالوگ پشت‌سرهم بود */
+  const res = await window.ARASHUI.form([
+   { name: 'subject', label: 'نام درس', value: s.subject, placeholder: 'حسابان' },
+   { name: 'type', label: 'نوع فعالیت', type: 'select', value: s.type, options: TYPES.map(t => ({ value: t, label: t })) },
+   { name: 'start', label: 'شروع', type: 'time', value: s.start },
+   { name: 'end', label: 'پایان', type: 'time', value: s.end },
+   { name: 'pages', label: 'صفحات برنامه‌ریزی‌شده', type: 'number', value: s.pages || 0, min: 0 },
+   { name: 'tests', label: 'تست‌های برنامه‌ریزی‌شده', type: 'number', value: s.tests || 0, min: 0 },
+   {
+    name: 'resourceId', label: 'منبع یا مبحث مرتبط', type: 'select', value: s.resourceId || NONE,
+    options: [{ value: NONE, label: 'بدون منبع مرتبط' }].concat(resources.map(r => ({ value: r.id, label: `${r.subject} · ${r.name}` })))
+   }
+  ], {
+   title: 'ویرایش زنگ',
+   message: `${days[s.day]} · ${s.start}–${s.end}`,
+   confirm: 'ذخیرهٔ تغییرات',
+   validate: (v) => {
+    if (!v.subject.trim()) return 'نام درس نمی‌تواند خالی باشد.';
+    if (!TYPES.includes(v.type)) return 'نوع فعالیت معتبر نیست.';
+    if (!validTimeRange(v.start, v.end)) return 'بازهٔ زمانی معتبر نیست؛ ساعت پایان باید بعد از شروع باشد.';
+    if (hasOverlap(allSlots, s.day, v.start, v.end, s.id)) return 'این بازهٔ زمانی با زنگ دیگری در همین روز تداخل دارد.';
+    if (!validWholeCount(Number(v.pages)) || !validWholeCount(Number(v.tests))) return 'صفحه و تست باید عدد صحیح نامنفی باشند.';
+    const rid = v.resourceId === NONE ? null : v.resourceId;
+    const target = rid ? resources.find(r => r.id === rid) : null;
+    if (rid && !target) return 'منبع انتخاب‌شده معتبر نیست.';
+    if (target && target.subject !== v.subject.trim()) return 'درس زنگ باید با درس منبع انتخاب‌شده یکسان باشد.';
+    return null;
+   }
+  });
+  if (!res) return;
+  let subject = res.subject,
+   type = res.type,
+   start = res.start,
+   end = res.end,
+   pages = Number(res.pages),
+   tests = Number(res.tests),
+   resourceId = res.resourceId === NONE ? null : res.resourceId;
   const now = localDate(),
    tomorrowDate = (() => {
     let d = new Date(now + 'T12:00:00');
@@ -1994,10 +2049,10 @@ $('thisMonth').onclick = () => {
  };
 
 $('wipeBtn').onclick = async () => {
-  if (await ask('تمام اطلاعات آرش در این مرورگر برای همیشه حذف می‌شود. مطمئنی؟') && await ask('تأیید نهایی: همهٔ برنامه‌ها، منابع، سوابق و اشتباهات حذف شوند؟')) {
+  if (await ask('تمام اطلاعات آرش در این مرورگر برای همیشه حذف می‌شود. مطمئنی؟', { title: 'حذف همهٔ داده‌ها', danger: true, confirm: 'حذف می‌کنم', cancel: 'منصرف شدم' }) && await ask('تأیید نهایی: همهٔ برنامه‌ها، منابع، سوابق و اشتباهات حذف شوند؟', { title: 'تأیید نهایی', danger: true, confirm: 'بله، همه را حذف کن', cancel: 'نه' })) {
    for (let s of stores) await clear(s);
    await render();
-   notify('اطلاعات حذف شد.')
+   notify('اطلاعات حذف شد.', 'success')
   }
  };
 
@@ -2108,14 +2163,15 @@ function paintTimer() {
   }
   bar.hidden = false;
   document.body.classList.add('timer-active');
-  const slot = (timerState.subject || 'زنگ') + '';
-  $('focusSubject').textContent = timerState.subject || 'در حال تمرکز';
-  $('focusClock').textContent = formatClock(timerElapsedMs());
+  /* نوشتن فقط در صورت تغییر: هر ثانیه DOM بی‌دلیل بازنویسی نمی‌شود */
+  const setText = (id, val) => { const el = $(id); if (el && el.textContent !== val) el.textContent = val; };
+  setText('focusSubject', timerState.subject || 'در حال تمرکز');
+  setText('focusClock', formatClock(timerElapsedMs()));
   const paused = !!timerState.pauseStartedAt;
-  $('focusPause').textContent = paused ? 'ادامه' : 'مکث';
-  $('focusNote').textContent = paused
+  setText('focusPause', paused ? 'ادامه' : 'مکث');
+  setText('focusNote', paused
     ? (timerState.pauseReason === 'idle' ? 'وقفهٔ خودکار (بی‌تحرکی)' : 'در وقفه')
-    : 'در حال تمرکز روی ' + slot;
+    : 'در حال تمرکز روی ' + (timerState.subject || 'این زنگ'));
 }
 
 function startTicking() {
@@ -2257,8 +2313,23 @@ if ($('focusCancel')) $('focusCancel').addEventListener('click', async () => {
 
 
 (async () => {
+  /* اگر تبی دیگر پایگاه‌داده را ارتقا دهد، این تب باید صریح بگوید، نه ساکت بماند */
+  window.addEventListener('arash-db-closed', () => {
+   if (window.ARASH_SYS && window.ARASH_SYS.errorScreen) {
+    window.ARASH_SYS.errorScreen('نسخهٔ برنامه در تبی دیگر به‌روزرسانی شد و این تب از پایگاه‌داده جدا شد. صفحه را دوباره باز کن تا داده‌هایت تازه شوند.', {
+     title: 'اتصال پایگاه‌داده بسته شد'
+    });
+   }
+  });
   try {
-   await ARASH.ready();
+   try { await ARASH.ready(); }
+   catch (dbErr) {
+    /* پیش‌تر فقط یک توست ۲٫۸ ثانیه‌ای می‌آمد و اپ بی‌داده و بی‌پیام می‌ماند */
+    if (window.ARASH_SYS && window.ARASH_SYS.errorScreen) {
+     window.ARASH_SYS.errorScreen(dbErr && dbErr.message ? dbErr.message : 'دسترسی به پایگاه‌داده ممکن نشد.', { title: 'پایگاه‌داده باز نشد' });
+    }
+    throw dbErr;
+   }
    try {
     const bootSettings = await setting();
     setCalSystem(bootSettings.calendarSystem);
@@ -2306,8 +2377,16 @@ if ($('focusCancel')) $('focusCancel').addEventListener('click', async () => {
    await renderCalendar();
    restoreTimer();
    await checkStorage();
+   /* آدرس، منبع حقیقت صفحه است: اگر کاربر با #charts وارد شد، همان صفحه باز شود */
+   const startPage = pageFromHash();
+   if (startPage && startPage !== 'dashboard') showPage(startPage, { silent: true });
   } catch (e) {
-   notify('خطا در راه‌اندازی پایگاه داده: ' + e.message)
+   const fatal = !document.querySelector('.page.active .card');
+   if (fatal && window.ARASH_SYS && window.ARASH_SYS.errorScreen) {
+    window.ARASH_SYS.errorScreen(e && e.message ? e.message : String(e));
+   } else {
+    notify('خطا در راه‌اندازی: ' + (e && e.message ? e.message : String(e)), 'danger', 6000);
+   }
   }
  })();
 })();

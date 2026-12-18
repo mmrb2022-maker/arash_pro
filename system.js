@@ -12,6 +12,7 @@
   const $ = (id) => document.getElementById(id);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
   const toFa = (s) => String(s).replace(/[0-9]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[+d]);
+  const escHtml = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const faNum = A.faNum || toFa;
   const fmtJ = A.formatJalali || ((iso) => iso);
   const store = {
@@ -45,6 +46,17 @@
     back: '<path d="M14 6l6 6-6 6"/><path d="M20 12H4"/>'
   };
   const svg = (name, cls = 'ico') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
+  function svgNode(name, cls = 'ico') {
+    const NS = 'http://www.w3.org/2000/svg';
+    const el = document.createElementNS(NS, 'svg');
+    el.setAttribute('viewBox', '0 0 24 24');
+    el.setAttribute('aria-hidden', 'true');
+    el.setAttribute('class', cls);
+    const holder = document.createElementNS(NS, 'g');
+    holder.innerHTML = ICONS[name] || '';            /* فقط از ثابت داخلی */
+    while (holder.firstChild) el.appendChild(holder.firstChild);
+    return el;
+  }
 
   function paintIcons(root = document) {
     // نگاشت گلیف‌های قدیمی به آیکن‌های تازه
@@ -59,7 +71,7 @@
   /* ═══════════════════════════════════════════════════════════════════
      B. لایهٔ نمایش فارسی — ارقام، ساعت و تاریخ (C4, C5, C6, C7, C8)
      ═══════════════════════════════════════════════════════════════════ */
-  const SKIP = 'script,style,input,textarea,select,#focusClock,[data-latin],.keep-latin,.num-echo,.fa-echo,.skeleton';
+  const SKIP = 'script,style,input,textarea,select,#focusClock,[data-latin],.keep-latin,.num-echo,.fa-echo,.skeleton,[dir="ltr"],code,pre,.latin-only';
   const welded = new WeakSet();
 
   function persianize(root) {
@@ -181,8 +193,7 @@
     return true;
   }
 
-  let openDialogs = 0;
-  function dialog({ title = 'ARASH', message = '', body = '', confirm = 'تأیید', cancel = 'لغو', danger = false, validate = null, readValue = null }) {
+  function dialog({ title = 'ARASH', message = '', body = '', confirm = 'تأیید', cancel = 'لغو', danger = false, validate = null, readValue = null, onMount = null }) {
     return new Promise((resolve) => {
       const dlg = document.createElement('dialog');
       dlg.className = 'sheet';
@@ -204,18 +215,30 @@
       msgEl.textContent = message;
       if (!message) msgEl.remove();
       dlg.querySelector('[data-x="cancel"]').textContent = cancel;
-      dlg.querySelector('[data-x="ok"]').textContent = confirm;
+      const okBtn = dlg.querySelector('[data-x="ok"]');
+      okBtn.textContent = confirm;
+      if (!confirm) okBtn.remove();
 
       document.body.appendChild(dlg);
-      openDialogs++;
       const prevFocus = document.activeElement;
       const done = (val) => {
-        openDialogs = Math.max(0, openDialogs - 1);
         try { dlg.close(); } catch {}
         dlg.remove();
         if (prevFocus && prevFocus.focus) try { prevFocus.focus({ preventScroll: true }); } catch {}
         resolve(val);
       };
+      /* تلهٔ فوکوس: Tab نباید از دیالوگ بیرون بزند (تست نشان داد به BODY می‌رفت) */
+      const focusables = () => $$('button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])', dlg)
+        .filter((el) => !el.disabled && el.offsetParent !== null);
+      dlg.addEventListener('keydown', (e) => {
+        if (e.key !== 'Tab') return;
+        const list = focusables();
+        if (!list.length) return;
+        const first = list[0], last = list[list.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        else if (!dlg.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+      });
       dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(null); });
       dlg.querySelector('[data-x="cancel"]').addEventListener('click', () => done(null));
       dlg.querySelector('form').addEventListener('submit', (e) => {
@@ -233,9 +256,14 @@
         done(val === undefined ? true : val);
       });
       dlg.showModal();
+      if (onMount) { try { onMount(dlg, done); } catch (e) { console.warn(e); } }
       const first = dlg.querySelector('input,select,textarea');
       if (first) { first.focus(); if (first.select) try { first.select(); } catch {} }
-      else dlg.querySelector('[data-x="ok"]').focus();
+      else {
+        /* دیالوگ انتخاب، دکمهٔ تأیید ندارد؛ فوکوس روی اولین گزینه می‌رود */
+        const target = dlg.querySelector('[data-choice]') || dlg.querySelector('[data-x="ok"]') || dlg.querySelector('button');
+        if (target && target.focus) try { target.focus(); } catch {}
+      }
     });
   }
 
@@ -285,11 +313,106 @@
     });
   }
 
+  /* انتخاب چندگزینه‌ای با برچسب‌های روشن: «انجام شد / انجام نشد» به‌جای «ادامه می‌دهم» */
+  function choiceDialog(message, options, opts = {}) {
+    const list = Array.isArray(options) ? options : [];
+    const body = `<div class="dlg-choices">${list.map((o, i) =>
+      `<button type="button" class="btn ${o.kind === 'danger' ? 'danger' : o.kind === 'primary' ? 'primary' : 'alt'}" data-choice="${i}">${escHtml(o.label)}</button>`).join('')}</div>`;
+    return dialog({
+      title: opts.title || 'انتخاب',
+      message,
+      body,
+      confirm: '',
+      cancel: opts.cancelLabel || 'بی‌خیال',
+      onMount: (dlg, done) => {
+        $$('[data-choice]', dlg).forEach((btn) => btn.addEventListener('click', () => {
+          const choice = list[Number(btn.dataset.choice)];
+          done(choice ? choice.value : null);
+        }));
+        const first = dlg.querySelector('[data-choice]');
+        if (first) first.focus();
+      }
+    });
+  }
+
+  /* فرم چندفیلدی در یک شیت — جای زنجیرهٔ ۷ دیالوگ */
+  function formDialog(fields, opts = {}) {
+    const list = (fields || []).filter(Boolean);
+    const body = `<div class="dlg-form">${list.map((f, i) => {
+      const id = 'f' + i;
+      const common = `id="${id}" name="${escHtml(f.name || id)}" ${f.dir ? `dir="${f.dir}"` : ''} ${f.inputmode ? `inputmode="${f.inputmode}"` : ''}`;
+      let control;
+      if (f.type === 'select') {
+        control = `<select ${common}>${(f.options || []).map((o) =>
+          `<option value="${escHtml(o.value)}"${String(o.value) === String(f.value ?? '') ? ' selected' : ''}>${escHtml(o.label)}</option>`).join('')}</select>`;
+      } else if (f.type === 'time') {
+        control = `<input ${common} type="time" value="${escHtml(f.value ?? '')}">`;
+      } else if (f.type === 'number') {
+        control = `<input ${common} type="number" inputmode="numeric" min="${f.min ?? 0}" max="${f.max ?? ''}" step="${f.step ?? 1}" value="${escHtml(f.value ?? 0)}">`;
+      } else {
+        control = `<input ${common} type="text" autocomplete="off" placeholder="${escHtml(f.placeholder || '')}" value="${escHtml(f.value ?? '')}">`;
+      }
+      return `<div class="field"><label for="${id}">${escHtml(f.label)}</label>${control}${f.hint ? `<small class="field-hint">${escHtml(f.hint)}</small>` : ''}</div>`;
+    }).join('')}<p class="dlg-error" role="alert"></p></div>`;
+    return dialog({
+      title: opts.title || 'ویرایش',
+      message: opts.message || '',
+      body,
+      confirm: opts.confirm || 'ذخیره',
+      cancel: opts.cancel || 'لغو',
+      readValue: (dlg) => {
+        const out = {};
+        list.forEach((f, i) => {
+          const el = dlg.querySelector('#f' + i);
+          out[f.name || 'f' + i] = el ? String(el.value).trim() : '';
+        });
+        return out;
+      },
+      validate: opts.validate || null
+    });
+  }
+
+  /* صفحهٔ خطای پایدار — وقتی پایگاه‌داده بالا نمی‌آید اپ نباید بی‌پیام بماند */
+  function errorScreen(message, opts = {}) {
+    if ($('fatalScreen')) return;
+    const box = document.createElement('div');
+    box.id = 'fatalScreen';
+    box.className = 'fatal-screen';
+    box.setAttribute('role', 'alert');
+    const b = document.createElement('b');
+    b.textContent = opts.title || 'برنامه نتوانست پایگاه‌داده را باز کند';
+    const p = document.createElement('p');
+    p.textContent = message;
+    const actions = document.createElement('div');
+    actions.className = 'fatal-actions';
+    const retry = document.createElement('button');
+    retry.className = 'btn primary';
+    retry.type = 'button';
+    retry.textContent = 'تلاش دوباره';
+    retry.addEventListener('click', () => location.reload());
+    actions.appendChild(retry);
+    if (opts.exportFirst !== false) {
+      const exp = document.createElement('button');
+      exp.className = 'btn alt';
+      exp.type = 'button';
+      exp.textContent = 'باز کردن بخش پشتیبان‌گیری';
+      exp.addEventListener('click', () => {
+        const go = window.__arashShowPage;
+        if (go) { box.remove(); go('backup'); }
+      });
+      actions.appendChild(exp);
+    }
+    box.append(b, p, actions);
+    document.body.appendChild(box);
+  }
+
   const ARASHUI = {
     notify,
     confirm: confirmDialog,
     prompt: promptDialog,
     dialog,
+    choice: choiceDialog,
+    form: formDialog,
     toast: notify,
     icons: { svg, paint: paintIcons },
     persianize,
@@ -385,12 +508,47 @@
   }
 
   /* ═══════════════════════════════════════════════════════════════════
+     E2. محیط بدون ذخیره‌سازی: پیام روشن، نه خطای مبهم
+     ═══════════════════════════════════════════════════════════════════ */
+  function storageBlocked() {
+    try {
+      if (!window.indexedDB) return true;
+      // در iframe سندباکس، دسترسی پرتاب می‌کند
+      window.indexedDB.open('__arash_probe');
+      return false;
+    } catch (e) {
+      return true;
+    }
+  }
+
+  function storageNotice() {
+    if (document.getElementById('sysStorageNotice')) return;
+    const box = document.createElement('div');
+    box.id = 'sysStorageNotice';
+    box.className = 'notice warn';
+    box.style.margin = '14px';
+    box.innerHTML = `
+      <span class="n-ico" aria-hidden="true">${svg('backup', 'ico ico-lg')}</span>
+      <div>
+        <b>این محیط اجازهٔ ذخیره‌سازی نمی‌دهد</b>
+        <p>در پیش‌نمایش سندباکس، مرورگر IndexedDB را می‌بندد؛ پس برنامه شکلش را نشان می‌دهد ولی داده نمی‌سازد.
+        برای استفادهٔ واقعی، همین فایل را دانلود کن و در مرورگر باز کن، یا نسخهٔ محلی را از نشانی پورت باز کن.</p>
+      </div>`;
+    const main = document.getElementById('mainContent');
+    if (main && main.firstElementChild) main.insertBefore(box, main.firstElementChild);
+    else document.body.appendChild(box);
+    document.body.classList.add('no-storage');
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════
      F. مرز خطا (H1) — خطای رندر صفحه را نمی‌بلعد
      ═══════════════════════════════════════════════════════════════════ */
   let crashed = false;
   function errorBoundary(reason, where = 'render') {
     if (crashed) return;
     crashed = true;
+    const msg = String((reason && reason.message) || reason || '');
+    if (/SecurityError|sandboxed|indexedDB/i.test(msg)) { storageNotice(); return; }
     try { console.error('[ARASH]', where, reason); } catch {}
     const host = $('toastHost') || toastHost();
     const box = document.createElement('div');
@@ -425,9 +583,25 @@
       card.setAttribute('aria-label', title + '. ' + summary);
       const real = rows.filter(([, v]) => v && v !== '—' && v !== '۰٪' && v !== '۰');
       if (real.length >= 2 && !card.querySelector('.chart-details')) {
+        /* ساخت با گره‌های واقعی: هیچ متنی از دادهٔ کاربر دوباره تجزیه نمی‌شود */
         const det = document.createElement('details');
         det.className = 'chart-details';
-        det.innerHTML = `<summary>داده‌های این نمودار به‌صورت متنی</summary><table><tbody>${rows.map(([a, b]) => `<tr><th style="text-align:right">${a}</th><td>${b}</td></tr>`).join('')}</tbody></table>`;
+        const sum = document.createElement('summary');
+        sum.textContent = 'داده‌های این نمودار به‌صورت متنی';
+        const table = document.createElement('table'),
+          tbody = document.createElement('tbody');
+        rows.forEach(([a, b]) => {
+          const tr = document.createElement('tr'),
+            th = document.createElement('th'),
+            td = document.createElement('td');
+          th.style.textAlign = 'right';
+          th.textContent = a;
+          td.textContent = b;
+          tr.append(th, td);
+          tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+        det.append(sum, table);
         card.appendChild(det);
       }
     });
@@ -448,7 +622,20 @@
       if (!cfg) return;
       const wrap = document.createElement('div');
       wrap.className = 'empty-card';
-      wrap.innerHTML = `<span class="empty-ico" aria-hidden="true">${svg('arrowUp','ico ico-lg')}</span><b>${cfg[0]}</b><p>${el.textContent.trim() || cfg[1]}</p><button class="btn alt" type="button" data-goto="${cfg[2]}">${cfg[3]}</button>`;
+      const ico = document.createElement('span');
+      ico.className = 'empty-ico';
+      ico.setAttribute('aria-hidden', 'true');
+      ico.appendChild(svgNode('arrowUp', 'ico ico-lg'));
+      const b = document.createElement('b');
+      b.textContent = cfg[0];
+      const pEl = document.createElement('p');
+      pEl.textContent = el.textContent.trim() || cfg[1];
+      const btn = document.createElement('button');
+      btn.className = 'btn alt';
+      btn.type = 'button';
+      btn.dataset.goto = cfg[2];
+      btn.textContent = cfg[3];
+      wrap.append(ico, b, pEl, btn);
       el.replaceWith(wrap);
     });
   }
@@ -758,7 +945,8 @@
   /* ═══════════════════════════════════════════════════════════════════
      N. چرخهٔ عمر: afterPage / enhance
      ═══════════════════════════════════════════════════════════════════ */
-  let enhanceQueued = false;
+  let enhanceQueued = false,
+    firstEnhance = true;
   function enhance() {
     if (enhanceQueued) return;
     enhanceQueued = true;
@@ -766,7 +954,17 @@
       enhanceQueued = false;
       try {
         paintIcons();
-        persianize(document.body);
+        /* فقط ناحیهٔ فعال + پوستهٔ ثابت؛ پیمایش کل صفحه فقط بار اول
+           (پیش‌تر هر رندر کل DOM را می‌گشت: ۱٫۴–۲٫۰ms روی هر تغییر) */
+        if (firstEnhance) {
+          firstEnhance = false;
+          persianize(document.body);
+        } else {
+          const scope = document.querySelector('.page.active');
+          if (scope) persianize(scope);
+          const tb = $('toolbarCurrent');
+          if (tb) persianize(tb.parentElement);
+        }
         dateEchoes(document);
         numberEchoes(document);
         chartA11y();
@@ -789,7 +987,6 @@
     if (page === 'dashboard') dashboardInsights();
     if (page === 'settingsAppearance') injectSettings();
     // فوکوس معنایی برای صفحه‌خوان
-    const h = $('page') || document.querySelector('.page.active h1, .page.active h2');
     try { (document.querySelector('.page.active h1') || document.querySelector('.page.active h2'))?.setAttribute('tabindex', '-1'); } catch {}
   }
 
@@ -798,48 +995,46 @@
      ═══════════════════════════════════════════════════════════════════ */
   window.ARASHUI = ARASHUI;
   window.ARASH_SYS = {
-    afterPage, enhance, notify, celebrate, errorBoundary, watchSW,
+    afterPage, enhance, notify, celebrate, errorBoundary, watchSW, errorScreen, escHtml,
+    choice: choiceDialog, form: formDialog,
     encryptBackup, decryptBackup, shareCard, toFa, store,
-    applyAccent, applyMotion, injectSettings,
-    get CODES() { return CODES; }
+    applyAccent, applyMotion, injectSettings
   };
 
-  // کدهای رفع‌شده — برای گزارش پایانی
-  const CODES = {
-    A1: 'alert → توست', A2: 'confirm → دیالوگ', A3: 'prompt → دیالوگ ورودی', A4: 'سه حالت بازخورد', A5: 'اسکلت/aria-busy',
-    B1: 'ریست اسکرول', B2: 'اسکرول فوری', B3: 'نوار مات', B4: 'لایه‌ها کاهش یافت', B5: 'بدون pageIn/transition:all',
-    B6: 'برگشت به بالا', B7: 'نوار پایین متمایز', B8: 'فهرست درون‌صفحه‌ای',
-    C1: 'حلقهٔ خوانا', C2: 'مقیاس ۷ پله', C3: 'کف ۱۲px', C4: 'تاریخ شمسی', C5: 'عدد فارسی', C6: 'ساعت فارسی',
-    C7: 'برچسب فارسی', C8: 'بافت دوجهته', C9: 'کارت‌های هم‌تراز',
-    D1: 'همه ≥۴۴px', D2: 'یک ارتفاع', D3: 'حذف متمایز', D4: 'عرض یکسان', D5: 'فیلد بومی استایل‌دار', D6: 'بازخورد لمسی', D7: 'سگمنت ۴۴',
-    E1: 'سیستم آیکن', E2: 'سایه/گرادیان محدود', E3: 'بلور فقط ۳ لایه', E4: 'شعاع ۴ پله', E5: 'هدر ۱۲٪', E6: 'یک عنوان',
-    E7: 'چیپ هم‌تراز', E8: 'بدون عمق سوم', E9: 'تم روشن یکدست', E10: 'بدون کمان تزئینی', E11: 'زیرنویس یک‌خطی',
-    F1: 'ترتیب خواندن', F2: 'ردیف فشرده', F3: 'هدر روز خنثی', F4: 'برچسب هم‌تراز', F5: 'ریتم ۴px', F6: 'حالت خالی با اقدام',
-    G1: 'کنتراست ≥۴٫۵', G2: 'فوکوس با فاصله', G3: 'آیکن نام‌دار', G4: 'کاهش حرکت',
-    H1: 'مرز خطا', H2: 'تست خودکار', H3: 'کش داده', H4: 'رندر هدفمند', H5: 'لایهٔ سیستم', H6: 'به‌روزرسانی با اجازه', H7: 'پشتیبان رمزدار', H8: 'جایگزین متنی نمودار',
-    I1: 'ظرفیت به‌ازای درس', I2: 'سقف جبرانی', I3: 'پیشنهاد مرور', I4: 'جشن پایان روز', I5: 'بازخورد هفتگی',
-    J1: 'نارنجی ۷ روزه', J2: 'گذشته باز شد', J3: 'کارت PNG', J4: 'گونهٔ فصلی', J5: 'رد شد — نیازمند پوستهٔ بومی', J6: 'رد شد — با آفلاین‌اولی ناسازگار',
-    K1: 'نمای روز ۹۰', K2: 'بازگشت پس از غیبت', K3: 'برگهٔ چاپی'
-  };
+
 
   /* هر محتوایی که بعد از enhance می‌آید (نمودارها، فهرست‌های async) هم پوشش می‌گیرد */
+  /* فارسی‌سازی رویدادی، نه کل‌صفحه‌ای:
+     فقط ریشهٔ گره‌هایی که تازه اضافه شده‌اند پیمایش می‌شود. پیش‌تر هر تغییر DOM
+     یک پیمایش کامل (~۲٬۲۰۰ گره، ۱٫۴–۲٫۰ms) روی رشتهٔ اصلی می‌انداخت. */
   function watchDom() {
     if (!window.MutationObserver) return;
     let t = 0;
+    const roots = new Set();
     const mo = new MutationObserver((muts) => {
       let dirty = false;
       for (const m of muts) {
-        if (m.type === 'childList' && (m.addedNodes.length || m.removedNodes.length)) { dirty = true; break; }
+        if (m.type !== 'childList') continue;
+        for (const n of m.addedNodes) {
+          if (n.nodeType !== 1 || n.nodeName === 'SCRIPT' || n.nodeName === 'STYLE') continue;
+          roots.add(n);
+          dirty = true;
+        }
       }
       if (!dirty) return;
       clearTimeout(t);
-      t = setTimeout(() => { try { persianize(document.body); } catch {} }, 60);
+      t = setTimeout(() => {
+        const list = Array.from(roots);
+        roots.clear();
+        for (const el of list) { if (el.isConnected) { try { persianize(el); } catch {} } }
+      }, 60);
     });
     mo.observe(document.body, { childList: true, subtree: true });
   }
 
   document.addEventListener('DOMContentLoaded', () => {
     watchDom();
+    if (storageBlocked()) setTimeout(storageNotice, 700);
     setupToTop();
     paintIcons();
     applyAccent(store.get('accent', 'arash'));

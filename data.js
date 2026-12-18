@@ -186,9 +186,14 @@ function dayIndex(date) {
   return (new Date(date + 'T12:00:00').getDay() + 1) % 7
  }
 
+/* نگهبان اتصال: اگر تب دیگری نسخهٔ قدیمی را باز نگه دارد، ارتقا «blocked» می‌شود
+   و بدون این هندلرها پرامیس هرگز settle نمی‌شد و اپ بی‌پیام می‌خوابید. */
+let _dbBlocked = false;
 function openDB() {
   return new Promise((res, rej) => {
-   let r = indexedDB.open(DB, VER);
+   let r;
+   try { r = indexedDB.open(DB, VER); }
+   catch (e) { return rej(Object.assign(new Error('IndexedDB در این مرورگر در دسترس نیست.'), { code: 'E_NO_IDB' })); }
    r.onupgradeneeded = () => {
     let d = r.result;
     for (let s of stores)
@@ -196,8 +201,25 @@ function openDB() {
       keyPath: 'id'
      });
    };
-   r.onsuccess = () => res(r.result);
-   r.onerror = () => rej(r.error)
+   r.onblocked = () => {
+    _dbBlocked = true;
+    rej(Object.assign(new Error('نسخهٔ قدیمی برنامه در تبی دیگر باز است. همهٔ تب‌های آرش را ببند و دوباره باز کن.'), { code: 'E_DB_BLOCKED' }));
+   };
+   r.onsuccess = () => {
+    const d = r.result;
+    /* اگر تبی دیگر بخواهد پایگاه‌داده را ارتقا دهد، این اتصال باید بسته شود */
+    d.onversionchange = () => {
+     try { d.close(); } catch {}
+     _dbBlocked = true;
+     try { window.dispatchEvent(new CustomEvent('arash-db-closed')); } catch {}
+    };
+    d.onclose = () => {
+     _dbBlocked = true;
+     try { window.dispatchEvent(new CustomEvent('arash-db-closed')); } catch {}
+    };
+    res(d);
+   };
+   r.onerror = () => rej(r.error || new Error('باز کردن پایگاه‌داده ناموفق بود.'))
   })
  }
 
@@ -208,17 +230,21 @@ function tx(store, mode = 'readonly') {
 /* (H3) کش خواندن: هر store یک‌بار از IndexedDB خوانده می‌شود و با هر نوشتن
    باطل می‌گردد. هیچ رکوردی تغییر نمی‌کند؛ فقط اسکن تکراری حذف می‌شود. */
 const _readCache = new Map();
+const deepCopy = (v) => {
+  try { return typeof structuredClone === 'function' ? structuredClone(v) : JSON.parse(JSON.stringify(v)); }
+  catch { return v; }
+ };
 function invalidateCache(s) {
   if (s) _readCache.delete(s); else _readCache.clear()
  }
 
 function all(s) {
-  if (_readCache.has(s)) return Promise.resolve(_readCache.get(s).slice());
+  if (_readCache.has(s)) return Promise.resolve(deepCopy(_readCache.get(s)));
   return new Promise((res, rej) => {
    let r = tx(s).getAll();
    r.onsuccess = () => {
     _readCache.set(s, r.result);
-    res(r.result.slice())
+    res(deepCopy(r.result))
    };
    r.onerror = () => rej(r.error)
   })
@@ -232,11 +258,47 @@ function get(s, id) {
   })
  }
 
+/* شناسه‌ها در attributeهای HTML درج می‌شوند؛ قالب سخت‌گیرانه جلوی تزریق را می‌گیرد. */
+const ID_RE = /^[A-Za-z0-9_.:\-]{1,80}$/;
+const validId = (v) => typeof v === 'string' && ID_RE.test(v);
+function badId(v) {
+  return Object.assign(new Error('شناسهٔ یک رکورد نامعتبر است و ذخیره نشد.'), { code: 'E_BAD_ID', id: String(v).slice(0, 40) });
+ }
+
 function put(s, v) {
+  if (!v || !validId(v.id)) return Promise.reject(badId(v && v.id));
   return new Promise((res, rej) => {
    let r = tx(s, 'readwrite').put(v);
    r.onsuccess = () => { invalidateCache(s); res(v) };
    r.onerror = () => rej(r.error)
+  })
+ }
+
+function putMany(s, arr) {
+  if (!Array.isArray(arr) || !arr.length) return Promise.resolve(0);
+  return new Promise((res, rej) => {
+   let t;
+   try { t = db.transaction(s, 'readwrite'); }
+   catch (e) { return rej(e); }
+   const os = t.objectStore(s);
+   for (const v of arr) os.put(v);
+   t.oncomplete = () => { invalidateCache(s); res(arr.length); };
+   t.onerror = () => rej(t.error);
+   t.onabort = () => rej(t.error || new Error('نوشتن گروهی ناموفق بود.'))
+  })
+ }
+
+function delMany(s, ids) {
+  if (!Array.isArray(ids) || !ids.length) return Promise.resolve(0);
+  return new Promise((res, rej) => {
+   let t;
+   try { t = db.transaction(s, 'readwrite'); }
+   catch (e) { return rej(e); }
+   const os = t.objectStore(s);
+   for (const id of ids) os.delete(id);
+   t.oncomplete = () => { invalidateCache(s); res(ids.length); };
+   t.onerror = () => rej(t.error);
+   t.onabort = () => rej(t.error || new Error('حذف گروهی ناموفق بود.'))
   })
  }
 
@@ -300,6 +362,7 @@ function makeupConfig(settings, day, index) {
   return settings.makeupSlotsByDay?.[day]?.[index] || defaultMakeupSlot(day, index)
  }
 
+/* اثر انگشت قدیمی (نسخهٔ ۱ و ۲): فقط برای سازگاری با فایل‌های قبلی. */
 function checksum(text) {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) {
@@ -307,6 +370,42 @@ function checksum(text) {
    h = Math.imul(h, 16777619)
   }
   return (h >>> 0).toString(16).padStart(8, '0')
+ }
+
+/* JSON پایدار: ترتیب کلیدها حذف می‌شود تا یک «pretty-print» ساده در ویرایشگر
+   فایل را «تغییرکرده» اعلام نکند. */
+function stableJSON(v) {
+  const walk = (x) => {
+   if (Array.isArray(x)) return x.map(walk);
+   if (x && typeof x === 'object') {
+    const o = {};
+    for (const k of Object.keys(x).sort()) o[k] = walk(x[k]);
+    return o;
+   }
+   return x;
+  };
+  return JSON.stringify(walk(v))
+ }
+
+async function checksumAsync(text) {
+  try {
+   if (window.crypto && crypto.subtle && window.TextEncoder) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return 'sha256:' + Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+   }
+  } catch {}
+  return checksum(text)
+ }
+
+/* هر دو قالب را می‌پذیرد؛ قالب تازه با پیشوند sha256: مشخص می‌شود. */
+async function fingerprint(payload) {
+  return await checksumAsync(stableJSON(payload))
+ }
+
+async function verifyFingerprint(payload, expected) {
+  if (!expected) return false;
+  if (String(expected).startsWith('sha256:')) return (await fingerprint(payload)) === expected;
+  return checksum(JSON.stringify(payload)) === expected
  }
 
 function clockMinutes(value) {
@@ -381,7 +480,10 @@ const CAP_DEFAULTS = { pagesPer75: 10, testsPer75: 3 };
 
 function slotMinutes(start, end) {
   const a = clockMinutes(start), b = clockMinutes(end);
-  return b > a ? b - a : 0
+  if (a === null || b === null || a === b) return 0;
+  /* زنگ شب‌رو (مثل ۲۳:۰۰ تا ۰۰:۱۵) باید طول واقعی بدهد؛ پیش‌تر صفر برمی‌گشت
+     و ظرفیت زنگ سوم جبرانی همیشه صفر محاسبه می‌شد. */
+  return b > a ? b - a : 1440 - a + b
  }
 
 function presetCapacity(start, end, cfg = {}) {
@@ -399,7 +501,7 @@ function presetCapacity(start, end, cfg = {}) {
   return {
    minutes,
    pages: Math.max(0, Math.round(ratio * pagesPer75 * density)),
-   tests: Math.max(0, Math.round(ratio * testsPer75 * (density < 1 ? 1 : density)))
+   tests: Math.max(0, Math.round(ratio * testsPer75 * density))
   }
  }
 
@@ -549,16 +651,24 @@ async function ensurePastRecords() {
    today = localDate(),
    slots = await all('slots'),
    existing = await all('records'),
-   known = new Set(existing.map(r => r.id));
+   known = new Set(existing.map(r => r.id)),
+   fresh = [],
+   marks = [];
   for (const slot of slots) {
    const from = slot.activeFrom || (slot.createdAt ? localDate(new Date(slot.createdAt)) : start);
-   const first = from > start ? from : start;
-   let d = new Date(first + 'T12:00:00');
+   let first = from > start ? from : start;
+   /* نشان «تا این تاریخ ساخته شده»: بوت‌های بعدی فقط روزهای تازه را می‌سازند
+      (پیش‌تر هر بوت O(زنگ‌ها × ۹۰ روز) بود). */
+   const mark = validBackupDate(slot.pastSeededThrough) ? slot.pastSeededThrough : null;
+   if (mark && mark > first && mark < today) first = mark;
+   if (first >= today) continue;
+   let d = new Date(first + 'T12:00:00'),
+    added = 0;
    while (localDate(d) < today) {
     const date = localDate(d),
      id = slot.id + '_' + date;
     if (dayIndex(date) === slot.day && slotActiveOn(slot, date) && !known.has(id)) {
-     const rec = {
+     fresh.push({
       id,
       date,
       slotId: slot.id,
@@ -587,15 +697,21 @@ async function ensurePastRecords() {
       createdAt: Date.now(),
       updatedAt: Date.now(),
       autoMissedSnapshot: true
-     };
-     await put('records', rec);
+     });
      known.add(id);
+     added++;
     }
     d.setDate(d.getDate() + 1);
    }
+   if (mark !== today) marks.push({ ...slot, pastSeededThrough: today, updatedAt: Date.now() });
   }
+  if (fresh.length) await putMany('records', fresh);
+  if (marks.length) await putMany('slots', marks);
  }
 
+function validBackupDate(v) {
+  return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(new Date(v + 'T12:00:00').getTime())
+ }
 function slotsForDate(slots, records, date) {
   let arr = slots.filter(s => s.day === dayIndex(date) && slotActiveOn(s, date)).map(s => ({
     ...s
@@ -636,28 +752,36 @@ function normalizeBackupStores(data) {
   return data
  }
 
+function backupError(code, fa) {
+  return Object.assign(new Error(fa), { code })
+ }
+
 function validateBackupData(data) {
   const dateOK = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(new Date(v + 'T12:00:00').getTime()) && localDate(new Date(v + 'T12:00:00')) === v,
    clockOK = v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v),
    qtyOK = v => Number.isFinite(Number(v ?? 0)) && Number.isInteger(Number(v ?? 0)) && Number(v ?? 0) >= 0;
+  const allRows = stores.slice(0, 5).flatMap((s) => data.stores[s] || []);
+  for (const x of allRows) {
+   if (!validId(x.id)) throw backupError('E_BAD_ID', 'شناسهٔ یکی از رکوردها نامعتبر است (فقط حرف لاتین، رقم، نقطه، خط تیره و زیرخط).');
+  }
   for (const x of data.stores.slots) {
-   if (!Number.isInteger(x.day) || x.day < 0 || x.day > 6 || !['مطالعه', 'تست', 'مرور', 'نهایی', 'کلاس', 'برنامه شخصی'].includes(x.type) || !clockOK(x.start) || !clockOK(x.end) || x.start === x.end || !qtyOK(x.pages) || !qtyOK(x.tests)) throw Error('A scheduled session has an invalid day, time, activity type or amount.')
+   if (!Number.isInteger(x.day) || x.day < 0 || x.day > 6 || !['مطالعه', 'تست', 'مرور', 'نهایی', 'کلاس', 'برنامه شخصی'].includes(x.type) || !clockOK(x.start) || !clockOK(x.end) || x.start === x.end || !qtyOK(x.pages) || !qtyOK(x.tests)) throw backupError('E_SLOT', 'یک زنگ برنامه روز/ساعت/نوع فعالیت یا مقدار نامعتبر دارد.')
   }
   for (const x of data.stores.resources) {
-   if (typeof x.subject !== 'string' || !x.subject.trim() || typeof x.name !== 'string' || !x.name.trim() || !qtyOK(x.pages) || !qtyOK(x.tests)) throw Error('A resource or its page/test totals are invalid.')
+   if (typeof x.subject !== 'string' || !x.subject.trim() || typeof x.name !== 'string' || !x.name.trim() || !qtyOK(x.pages) || !qtyOK(x.tests)) throw backupError('E_RESOURCE', 'یک منبع یا تعداد صفحه/تست آن نامعتبر است.')
   }
   for (const x of data.stores.records) {
-   if (!dateOK(x.date) || typeof x.slotId !== 'string' || !x.slotId || !['done', 'partial', 'missed'].includes(x.status) || !qtyOK(x.pages) || !qtyOK(x.tests) || !qtyOK(x.carriedPages) || !qtyOK(x.carriedTests) || !qtyOK(x.makeupCompletedPages) || !qtyOK(x.makeupCompletedTests)) throw Error('An activity record has an invalid structure.')
+   if (!dateOK(x.date) || typeof x.slotId !== 'string' || !x.slotId || !['done', 'partial', 'missed'].includes(x.status) || !qtyOK(x.pages) || !qtyOK(x.tests) || !qtyOK(x.carriedPages) || !qtyOK(x.carriedTests) || !qtyOK(x.makeupCompletedPages) || !qtyOK(x.makeupCompletedTests)) throw backupError('E_RECORD', 'ساختار یک سابقهٔ فعالیت نامعتبر است.')
   }
   for (const x of data.stores.mistakes) {
-   if (typeof x.subject !== 'string' || !x.subject.trim() || typeof x.chapter !== 'string' || !x.chapter.trim() || !Number.isFinite(Number(x.number)) || Number(x.number) < 1 || !['open', 'correct'].includes(x.status)) throw Error('A mistake entry has invalid information.')
+   if (typeof x.subject !== 'string' || !x.subject.trim() || typeof x.chapter !== 'string' || !x.chapter.trim() || !Number.isFinite(Number(x.number)) || Number(x.number) < 1 || !['open', 'correct'].includes(x.status)) throw backupError('E_MISTAKE', 'اطلاعات یک تست اشتباه نامعتبر است.')
   }
   const recIds = new Set(data.stores.records.map(x => x.id)),
    slotMap = new Map(data.stores.slots.map(x => [x.id, x])),
    allocationTotals = new Map();
   for (const x of data.stores.allocations) {
    const target = slotMap.get(x.makeupSlotId);
-   if (typeof x.sourceRecordId !== 'string' || !recIds.has(x.sourceRecordId) || typeof x.makeupSlotId !== 'string' || !target || !target.isMakeup || !dateOK(x.date) || dayIndex(x.date) !== target.day || !qtyOK(x.pages) || !qtyOK(x.tests) || !qtyOK(x.completedPages) || !qtyOK(x.completedTests) || Number(x.completedPages) > Number(x.pages) || Number(x.completedTests) > Number(x.tests)) throw Error('A make-up allocation is linked to an invalid record/session or exceeds its assigned amount.');
+   if (typeof x.sourceRecordId !== 'string' || !recIds.has(x.sourceRecordId) || typeof x.makeupSlotId !== 'string' || !target || !target.isMakeup || !dateOK(x.date) || dayIndex(x.date) !== target.day || !qtyOK(x.pages) || !qtyOK(x.tests) || !qtyOK(x.completedPages) || !qtyOK(x.completedTests) || Number(x.completedPages) > Number(x.pages) || Number(x.completedTests) > Number(x.tests)) throw backupError('E_ALLOC', 'یک تخصیص جبرانی به سابقه/زنگ نامعتبر وصل است یا از مقدار مجاز بیشتر است.');
    const key = x.makeupSlotId + '|' + x.date,
     tot = allocationTotals.get(key) || {
      pages: 0,
@@ -670,7 +794,7 @@ function validateBackupData(data) {
   for (const [key, tot] of allocationTotals) {
    const slotId = key.split('|')[0],
     target = slotMap.get(slotId);
-   if (tot.pages > Number(target.pages || 0) || tot.tests > Number(target.tests || 0)) throw Error('Make-up allocations exceed the session capacity.')
+   if (tot.pages > Number(target.pages || 0) || tot.tests > Number(target.tests || 0)) throw backupError('E_ALLOC_CAP', 'مجموع تخصیص‌های جبرانی از ظرفیت زنگ بیشتر است.')
   }
   return true
  }
@@ -894,9 +1018,10 @@ async function replaceAll(data) {
  /* ---------- API عمومی ---------- */
  window.ARASH = Object.freeze({
   /* وضعیت */
+  get dbBlocked() { return _dbBlocked; },
   get demoMode() { return demoMode; }, safeStorage, stores, days, uid,
   /* پایگاه داده */
-  ready, openDB, all, get, put, del, clear, replaceAll,
+  ready, openDB, all, get, put, putMany, del, delMany, clear, replaceAll,
   /* تنظیمات */
   setting,
   /* ابزار تاریخ و زمان */
@@ -911,7 +1036,7 @@ async function replaceAll(data) {
   mistakeStateAt, resourceProgressTotals, chartActivityTotals, chartHeatmapActivity,
   reportRecordHasProgress, autoAllocateBacklog, ensurePastRecords,
   /* پشتیبان */
-  checksum, normalizeBackupStores, validateBackupData,
+  checksum, checksumAsync, stableJSON, fingerprint, verifyFingerprint, validId, normalizeBackupStores, validateBackupData,
   /* دادهٔ نمونه */
   seedDemoData
  });

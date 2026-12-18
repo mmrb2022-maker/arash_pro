@@ -781,3 +781,80 @@ body .settings-icon svg{stroke-width:1.6}
 .today-plan-card .item-top{flex-wrap:wrap!important;row-gap:var(--sp-2)!important}
 .today-plan-card #dashboardDate{max-width:none!important;width:100%!important;order:9}
 .today-plan-card .item-top>div{flex:1 1 100%}
+/* محیط بدون ذخیره‌سازی: کارت‌های داده خالی، پیام روشن */
+body.no-storage .page.active .empty{display:none!important}
+
+/* ═══════════════════════════════════════════════════════════════════
+   Z. هویت بصری — نشان و وردمارک آرش (از لوگوی رسمی)
+   یک اصل: در تیره وردمارک سفید، در روشن وردمارک سرمه‌ای. هر سه جا
+   (هدر، نوار چسبان، سرِ منو) از یک منبع تغذیه می‌شوند.
+   ═══════════════════════════════════════════════════════════════════ */
+.brand-lockup{gap:10px}
+.brand-logo{
+  display:block;flex:0 0 auto;width:36px;height:36px;border-radius:10px;
+  background:url(brand/icon-dark-160.png) center/contain no-repeat;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact;
+  filter:drop-shadow(0 4px 12px rgba(124,64,232,.38))
+}
+html[data-theme="light"] .brand-logo{
+  background-image:url(brand/icon-light-160.png);
+  filter:drop-shadow(0 3px 10px rgba(89,54,168,.16));
+  box-shadow:inset 0 0 0 1px rgba(89,54,168,.10)
+}
+.brand-type{gap:2px}
+.brand-wordmark{
+  display:block;width:88px;height:14.5px;
+  background:url(brand/wordmark-dark.png) right center/contain no-repeat;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact
+}
+/* هدر در هر دو حالت بنفشِ تیره است؛ پس وردمارک هدر همیشه سفید می‌ماند */
+
+/* نوار چسبان بالای صفحه (وقتی برنامهٔ کوچک بالا می‌آید) */
+.scroll-toolbar .toolbar-brand{
+  width:66px!important;height:11px;display:inline-block;font-size:0!important;
+  letter-spacing:0!important;line-height:0;overflow:hidden;
+  background:url(brand/wordmark-dark.png) right center/contain no-repeat;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact
+}
+html[data-theme="light"] .scroll-toolbar .toolbar-brand{background-image:url(brand/wordmark-light.png)}
+
+/* سرِ منوی کشویی */
+.menu-wordmark{
+  display:block;width:94px;height:16px;margin-bottom:3px;
+  background:url(brand/wordmark-dark.png) right center/contain no-repeat;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact
+}
+html[data-theme="light"] .menu-wordmark{background-image:url(brand/wordmark-light.png)}
+
+@media (max-width:400px){
+  .brand-logo{width:32px;height:32px;border-radius:9px}
+  .brand-wordmark{width:78px;height:13px}
+}
+@media print{
+  .scroll-toolbar{display:none!important}
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   Y. بازرسی فنی — عناصر تازه: خطای فیلد، انتخاب، فرم، صفحهٔ خطای پایدار
+   ═══════════════════════════════════════════════════════════════════ */
+.field-invalid{border-color:#e0556b!important;box-shadow:0 0 0 3px rgba(224,85,107,.16)!important}
+.field-msg{display:block;margin-top:6px;color:#ff9fb0;font-size:var(--fs-1);line-height:1.7}
+html[data-theme="light"] .field-msg{color:#b3253c}
+
+.dlg-choices{display:grid;gap:var(--sp-2);margin-top:var(--sp-2)}
+.dlg-choices .btn{width:100%;min-height:48px;justify-content:center}
+.dlg-form{display:grid;gap:var(--sp-2);max-height:58vh;overflow:auto;padding-inline-end:2px}
+.dlg-form .field{margin:0}
+.dlg-form label{font-size:var(--fs-1);color:var(--muted)}
+dialog.sheet .dlg-error:empty{display:none}
+.dlg-error{color:#ff9fb0;font-size:var(--fs-1);line-height:1.7;margin:0}
+html[data-theme="light"] .dlg-error{color:#b3253c}
+
+.fatal-screen{
+  position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:var(--sp-3);padding:var(--sp-5);
+  text-align:center;background:var(--calm-bg,#140f22);color:var(--calm-text,#f2edff)
+}
+.fatal-screen b{font-size:var(--fs-4)}
+.fatal-screen p{max-width:38ch;line-height:var(--lh-2);color:var(--muted,#c9bde8);font-size:var(--fs-2)}
+.fatal-actions{display:flex;gap:var(--sp-2);flex-wrap:wrap;justify-content:center}
