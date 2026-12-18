@@ -125,6 +125,7 @@ function showPage(p, opts = {}) {
     }
   }
   if (window.ARASH_SYS) window.ARASH_SYS.afterPage(p);
+  window.dispatchEvent(new CustomEvent('arash-page',{detail:p}));
   document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('active', x.dataset.page === p || ((p === 'settingsRules' || p === 'settingsAppearance') && x.dataset.page === 'settings')));
   document.querySelectorAll('#bottomNav [data-page]').forEach(x => x.classList.toggle('active', x.dataset.page === p || ((p === 'settingsRules' || p === 'settingsAppearance') && x.dataset.page === 'settings')));
   closeMoreSheet();
@@ -231,7 +232,7 @@ function updateToolbar() {
    settings: 'تنظیمات',
    backup: 'پشتیبان‌گیری',
    charts: 'نمودارها',
-   backlog: 'عقب‌ماندگی‌ها'
+   backlog: 'عقب‌ماندگی‌ها', updates: 'نصب و به‌روزرسانی'
   };
   const active = document.querySelector('.page.active');
 

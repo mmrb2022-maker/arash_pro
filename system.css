@@ -1044,3 +1044,14 @@ body .backlog-subject{border:1px solid var(--line);border-radius:14px;margin:14p
 body .backlog-subject>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 body .backlog-subject>summary span{font-size:12px;color:var(--muted)}
 body [hidden]{display:none!important}
+
+/* U — نصب آفلاین و مرکز به‌روزرسانی */
+body .more-sheet{max-height:calc(100dvh - 110px);overflow:auto}
+body .update-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-inline-start:4px}
+body .pwa-status{padding:14px;border:1px solid var(--line);border-radius:12px;line-height:1.9;background:rgba(120,95,160,.07)}
+body .pwa-versions{display:grid;gap:10px;margin:0}
+body .pwa-versions>div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:10px 0}
+body .pwa-versions dd{margin:0}body .pwa-versions dt{color:var(--muted)}
+body .install-steps{padding-inline-start:24px;line-height:2.1}
+body .install-qr{display:block;width:min(300px,100%);height:auto;margin:18px auto;background:white;border:10px solid white;border-radius:12px}
+body .pwa-qr-card{text-align:center}body #updates button{min-height:44px}

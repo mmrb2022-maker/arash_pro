@@ -24,10 +24,26 @@
       "purpose": "any"
     },
     {
-      "src": "brand/icon-dark.png",
+      "src": "brand/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "id": "./index.html",
+  "categories": [
+    "education",
+    "productivity"
+  ],
+  "prefer_related_applications": false,
+  "shortcuts": [
+    {
+      "name": "میز کار",
+      "url": "./index.html#dashboard"
+    },
+    {
+      "name": "نصب و به‌روزرسانی",
+      "url": "./index.html#updates"
     }
   ]
 }
