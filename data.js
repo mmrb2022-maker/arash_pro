@@ -364,7 +364,30 @@ const weeklyPreset = [
   ['حسابان', 'حسابان', 'نمازجمعه', 'شیمی', 'شیمی', 'حسابان', 'شیمی', 'فیزیک', 'فارسی']
  ];
 
-function buildPresetSlots() {
+/* ---------- ظرفیت پیش‌فرض زنگ‌ها ----------
+   قاعدهٔ پایه: هر ۷۵ دقیقه ≈ ۱۰ صفحه و ۳ تست (قابل تغییر در تنظیمات) */
+const CAP_DEFAULTS = { pagesPer75: 10, testsPer75: 3 };
+
+function slotMinutes(start, end) {
+  const a = clockMinutes(start), b = clockMinutes(end);
+  return b > a ? b - a : 0
+ }
+
+function presetCapacity(start, end, cfg = {}) {
+  const rawPages = cfg.pagesPer75 ?? cfg.presetPagesPer75,
+   rawTests = cfg.testsPer75 ?? cfg.presetTestsPer75,
+   pagesPer75 = Number(rawPages) > 0 ? Number(rawPages) : CAP_DEFAULTS.pagesPer75,
+   testsPer75 = Number.isFinite(Number(rawTests)) && rawTests !== undefined && rawTests !== null && Number(rawTests) >= 0 ? Number(rawTests) : CAP_DEFAULTS.testsPer75,
+   minutes = slotMinutes(start, end),
+   ratio = minutes / 75;
+  return {
+   minutes,
+   pages: Math.max(0, Math.round(ratio * pagesPer75)),
+   tests: Math.max(0, Math.round(ratio * testsPer75))
+  }
+ }
+
+function buildPresetSlots(cfg = {}) {
   let out = [],
    batch = Date.now().toString(36);
   for (let day = 0; day < 7; day++) {
@@ -374,6 +397,7 @@ function buildPresetSlots() {
      subject = isClass ? raw.slice(0, -1) : raw,
      part = dailyParts[i + 2],
      type = subject === 'نمازجمعه' ? 'برنامه شخصی' : isClass ? 'کلاس' : 'مطالعه';
+    let cap = (type === 'مطالعه' || type === 'تست') ? presetCapacity(part[0], part[1], cfg) : { pages: 0, tests: 0 };
     out.push({
      id: `arash-weekly-v1-${batch}-${day}-${i+3}`,
      day,
@@ -382,8 +406,8 @@ function buildPresetSlots() {
      type,
      start: part[0],
      end: part[1],
-     pages: 0,
-     tests: 0,
+     pages: type === 'تست' ? 0 : cap.pages,
+     tests: cap.tests,
      createdAt: Date.now(),
      updatedAt: Date.now(),
      activeFrom: localDate(),
@@ -865,7 +889,7 @@ async function replaceAll(data) {
   isLeapJalaliYear, formatJalali, formatGregorian, formatDate,
   /* منطق برنامه */
   slotActiveOn, hasOverlap, defaultMakeupSlot, makeupConfig, dayCounts,
-  dailyParts, weeklyPreset, buildPresetSlots, slotsForDate,
+  dailyParts, weeklyPreset, buildPresetSlots, presetCapacity, slotMinutes, CAP_DEFAULTS, slotsForDate,
   /* محاسبات */
   mistakeStateAt, resourceProgressTotals, chartActivityTotals, chartHeatmapActivity,
   reportRecordHasProgress, autoAllocateBacklog, ensurePastRecords,

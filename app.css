@@ -360,3 +360,16 @@ html[data-theme="light"] .mini-progress-ring.goal-hit{background:conic-gradient(
 .chart-goal-label{fill:#e5a84c;font-size:8px;font-family:inherit;opacity:.95}
 html[data-theme="light"] .chart-goal-line{stroke:#c9832a}
 html[data-theme="light"] .chart-goal-label{fill:#b3761f}
+
+/* ============================================================
+   ظرفیت تعیین‌نشدهٔ زنگ‌ها
+   ============================================================ */
+.cap-missing{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#e5b877!important;font-size:12px}
+.cap-missing .btn{padding:5px 9px;font-size:11px}
+html[data-theme="light"] .cap-missing{color:#a9761f!important}
+.chart-ring.na{background:conic-gradient(rgba(255,255,255,.12) 0 100%)!important}
+.chart-ring.na b{color:#a99bbd!important;font-size:15px}
+html[data-theme="light"] .chart-ring.na{background:conic-gradient(#e6e0ee 0 100%)!important}
+
+.slot-progress{height:5px;margin:6px 0 2px}
+.slot-progress-note{font-size:11px;font-variant-numeric:tabular-nums;margin-bottom:2px}
