@@ -858,3 +858,19 @@ html[data-theme="light"] .dlg-error{color:#b3253c}
 .fatal-screen b{font-size:var(--fs-4)}
 .fatal-screen p{max-width:38ch;line-height:var(--lh-2);color:var(--muted,#c9bde8);font-size:var(--fs-2)}
 .fatal-actions{display:flex;gap:var(--sp-2);flex-wrap:wrap;justify-content:center}
+
+/* ═══════════════════════════════════════════════════════════════════
+   X. سرریز افقی: عرض ذاتی input[type=time] داخل شبکهٔ سه‌ستونهٔ
+   «زنگ‌های جبرانی» از لبهٔ صفحه بیرون می‌زد (۳۱px در ۴۳۰px).
+   ═══════════════════════════════════════════════════════════════════ */
+.date-shell{min-width:0;max-width:100%}
+.date-shell input{min-width:0;max-width:100%}
+#makeupDaySettings .card{min-width:0}
+#makeupDaySettings .grid>*{min-width:0}
+@media (max-width:560px){
+  #makeupDaySettings>section>.grid{grid-template-columns:1fr!important;gap:var(--sp-2)!important}
+  #makeupDaySettings .grid .grid{grid-template-columns:1fr 1fr!important;gap:var(--sp-2)!important}
+}
+@media (min-width:561px){
+  #makeupDaySettings>section>.grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}
