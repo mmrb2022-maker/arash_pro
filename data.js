@@ -349,13 +349,13 @@ function dayCounts(s) {
 
 function defaultMakeupSlot(day, index) {
   const starts = [
-   ['20:00', '21:30', '23:00'],
-   ['20:00', '21:30', '23:00'],
-   ['20:00', '21:30', '23:00'],
-   ['20:00', '21:30', '23:00'],
-   ['20:00', '21:30', '23:00'],
-   ['20:00', '21:30', '23:00'],
-   ['20:00', '21:30', '23:00']
+   ['20:15', '21:45', '23:10'],
+   ['20:15', '21:45', '23:10'],
+   ['20:15', '21:45', '23:10'],
+   ['20:15', '21:45', '23:10'],
+   ['20:15', '21:45', '23:10'],
+   ['20:15', '21:45', '23:10'],
+   ['20:15', '21:45', '23:10']
   ];
   const st = starts[day][index],
    mins = clockMinutes(st) + 75,
@@ -532,7 +532,7 @@ function buildPresetSlots(cfg = {}) {
     let raw = weeklyPreset[day][i],
      isClass = raw.endsWith('#'),
      subject = isClass ? raw.slice(0, -1) : raw,
-     part = dailyParts[i + 2],
+     part = dailyParts[i],
      type = subject === 'نمازجمعه' ? 'برنامه شخصی' : isClass ? 'کلاس' : 'مطالعه';
     let cap = (type === 'مطالعه' || type === 'تست') ? presetCapacity(part[0], part[1], { ...cfg, subject }) : { pages: 0, tests: 0 };
     out.push({
@@ -544,7 +544,7 @@ function buildPresetSlots(cfg = {}) {
      start: part[0],
      end: part[1],
      pages: type === 'تست' ? 0 : cap.pages,
-     tests: cap.tests,
+     tests: type === 'تست' ? cap.tests : 0,
      createdAt: Date.now(),
      updatedAt: Date.now(),
      activeFrom: localDate(),
@@ -589,15 +589,31 @@ function mistakeStateAt(m, cutoff = Infinity) {
   };
  }
 
+async function backlogSources(targetDate, slots = null, records = null) {
+ slots = slots || await all('slots'); records = records || await all('records');
+ const cfg = await setting(), out = records.slice(), known = new Set(records.map(r=>r.id));
+ for(const s of slots.filter(s=>!s.isMakeup)) {
+  const first = [cfg.startDate || targetDate, s.activeFrom || (s.createdAt ? localDate(new Date(s.createdAt)) : targetDate)].sort().pop();
+  const d = new Date(first+'T12:00:00');
+  // محدودهٔ برنامهٔ واقعی؛ از ساخت دادهٔ عملکرد خودداری می‌شود.
+  for(let n=0;localDate(d)<targetDate && n<3660;n++,d.setDate(d.getDate()+1)) {
+   const date=localDate(d),id=s.id+'_'+date;
+   if(dayIndex(date)===s.day&&slotActiveOn(s,date)&&!known.has(id))out.push({id,slotId:s.id,date,subject:s.subject,type:s.type,pages:0,tests:0,plannedPages:s.pages||0,plannedTests:s.tests||0,slotSnapshot:s,virtual:true});
+  }
+ }
+ for(const m of cfg.manualBacklog||[])out.push({id:'manual_'+m.id,slotId:'manual_'+m.id,date:m.date,subject:m.subject,type:m.type,pages:0,tests:0,plannedPages:m.type==='مطالعه'?m.count:0,plannedTests:m.type==='تست'?m.count:0,slotSnapshot:{subject:m.subject,type:m.type,pages:m.type==='مطالعه'?m.count:0,tests:m.type==='تست'?m.count:0},manual:true});
+ return out;
+}
+
 async function autoAllocateBacklog(targetDate) {
   const allSlots = await all('slots'),
-   allRecords = await all('records'),
+   allRecords = await backlogSources(targetDate, allSlots),
    allAlloc = await all('allocations');
   const makeups = allSlots.filter(s => s.isMakeup && s.day === dayIndex(targetDate) && slotActiveOn(s, targetDate)).sort((a, b) => a.start.localeCompare(b.start));
   for (const mk of makeups) {
    const already = allAlloc.filter(a => a.makeupSlotId === mk.id && a.date === targetDate);
-   let capP = Math.max(0, (mk.pages || 0) - already.reduce((n, a) => n + (a.pages || 0), 0));
-   let capT = Math.max(0, (mk.tests || 0) - already.reduce((n, a) => n + (a.tests || 0), 0));
+   let capP = Math.max(0, (mk.type==='مطالعه' ? mk.pages || 0 : 0) - already.reduce((n, a) => n + (a.pages || 0), 0));
+   let capT = Math.max(0, (mk.type==='تست' ? mk.tests || 0 : 0) - already.reduce((n, a) => n + (a.tests || 0), 0));
    if (!capP && !capT) continue;
    const sources = allRecords.filter(r => r.date < targetDate && !r.isMakeup && r.subject === mk.subject && !['کلاس', 'نهایی', 'برنامه شخصی'].includes(r.type)).sort((a, b) => a.date.localeCompare(b.date) || String(a.slotSnapshot?.start || '').localeCompare(String(b.slotSnapshot?.start || '')));
    for (const r of sources) {
@@ -795,12 +811,19 @@ function validateBackupData(data) {
   for (const x of data.stores.mistakes) {
    if (typeof x.subject !== 'string' || !x.subject.trim() || typeof x.chapter !== 'string' || !x.chapter.trim() || !Number.isFinite(Number(x.number)) || Number(x.number) < 1 || !['open', 'correct'].includes(x.status)) throw backupError('E_MISTAKE', 'اطلاعات یک تست اشتباه نامعتبر است.')
   }
+  for(const cfg of data.stores.settings) {
+   if(cfg.manualBacklog!==undefined && (!Array.isArray(cfg.manualBacklog)||cfg.manualBacklog.some(m=>!m||!validId(m.id)||typeof m.subject!=='string'||!m.subject.trim()||!['مطالعه','تست'].includes(m.type)||!qtyOK(m.count)||Number(m.count)<1||!dateOK(m.date)))) throw backupError('E_BACKLOG','ساختار عقب‌ماندگی دستی معتبر نیست.');
+  }
   const recIds = new Set(data.stores.records.map(x => x.id)),
    slotMap = new Map(data.stores.slots.map(x => [x.id, x])),
    allocationTotals = new Map();
   for (const x of data.stores.allocations) {
    const target = slotMap.get(x.makeupSlotId);
-   if (typeof x.sourceRecordId !== 'string' || !recIds.has(x.sourceRecordId) || typeof x.makeupSlotId !== 'string' || !target || !target.isMakeup || !dateOK(x.date) || dayIndex(x.date) !== target.day || !qtyOK(x.pages) || !qtyOK(x.tests) || !qtyOK(x.completedPages) || !qtyOK(x.completedTests) || Number(x.completedPages) > Number(x.pages) || Number(x.completedTests) > Number(x.tests)) throw backupError('E_ALLOC', 'یک تخصیص جبرانی به سابقه/زنگ نامعتبر وصل است یا از مقدار مجاز بیشتر است.');
+   const manual = (data.stores.settings.find(s=>s.id==='main')?.manualBacklog||[]).find(m=>'manual_'+m.id===x.sourceRecordId);
+   const sourceSlot = dateOK(x.sourceDate) ? slotMap.get(String(x.sourceRecordId).slice(0,-11)) : null;
+   const sourceOK = recIds.has(x.sourceRecordId) || (manual && manual.subject===x.subject && dateOK(manual.date) && qtyOK(manual.count)) || (sourceSlot && x.sourceRecordId===sourceSlot.id+'_'+x.sourceDate && slotActiveOn(sourceSlot,x.sourceDate) && sourceSlot.day===dayIndex(x.sourceDate) && sourceSlot.subject===x.subject);
+
+   if (typeof x.sourceRecordId !== 'string' || !sourceOK || typeof x.makeupSlotId !== 'string' || !target || !target.isMakeup || !dateOK(x.date) || dayIndex(x.date) !== target.day || !qtyOK(x.pages) || !qtyOK(x.tests) || !qtyOK(x.completedPages) || !qtyOK(x.completedTests) || Number(x.completedPages) > Number(x.pages) || Number(x.completedTests) > Number(x.tests)) throw backupError('E_ALLOC', 'یک تخصیص جبرانی به سابقه/زنگ نامعتبر وصل است یا از مقدار مجاز بیشتر است.');
    const key = x.makeupSlotId + '|' + x.date,
     tot = allocationTotals.get(key) || {
      pages: 0,
@@ -1053,7 +1076,7 @@ async function replaceAll(data) {
   dailyParts, weeklyPreset, buildPresetSlots, presetCapacity, slotMinutes, CAP_DEFAULTS, slotsForDate,
   /* محاسبات */
   mistakeStateAt, resourceProgressTotals, chartActivityTotals, chartHeatmapActivity,
-  reportRecordHasProgress, autoAllocateBacklog, ensurePastRecords, onExternalChange, MAX_SLOT_MINUTES,
+  reportRecordHasProgress, backlogSources, autoAllocateBacklog, ensurePastRecords, onExternalChange, MAX_SLOT_MINUTES,
   /* پشتیبان */
   checksum, checksumAsync, stableJSON, fingerprint, verifyFingerprint, validId, normalizeBackupStores, validateBackupData,
   /* دادهٔ نمونه */

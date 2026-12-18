@@ -61,7 +61,7 @@
   function paintIcons(root = document) {
     // نگاشت گلیف‌های قدیمی به آیکن‌های تازه
     const map = { '←': 'back', '→': 'back', '⌂': 'home', '▦': 'calendar', '◷': 'clock', '▤': 'book', '▥': 'report', '▣': 'book', '◎': 'mistake', '◉': 'chart', '⚙': 'gear', '◇': 'backup', '•••': 'more', '◐': 'moon', '✧': 'palette', '↗': 'arrowUp' };
-    $$('.menu-grid button i, .more-grid button span, .bottom-nav button span, .settings-icon, .theme-quick, .settings-back', root).forEach((el) => {
+    $$('.menu-grid button i, .more-grid button span, .bottom-nav button span, .settings-icon', root).forEach((el) => {
       const t = (el.textContent || '').trim();
       const name = map[t];
       if (name && !el.querySelector('svg')) el.innerHTML = svg(name, el.classList.contains('settings-icon') ? 'ico ico-lg' : 'ico');
@@ -348,8 +348,8 @@
       if (f.type === 'select') {
         control = `<select ${common}>${(f.options || []).map((o) =>
           `<option value="${escHtml(o.value)}"${String(o.value) === String(f.value ?? '') ? ' selected' : ''}>${escHtml(o.label)}</option>`).join('')}</select>`;
-      } else if (f.type === 'time') {
-        control = `<input ${common} type="time" value="${escHtml(f.value ?? '')}">`;
+      } else if (f.type === 'time' || f.type === 'date') {
+        control = `<input ${common} type="${f.type}" value="${escHtml(f.value ?? '')}">`;
       } else if (f.type === 'number') {
         control = `<input ${common} type="number" inputmode="numeric" min="${f.min ?? 0}" max="${f.max ?? ''}" step="${f.step ?? 1}" value="${escHtml(f.value ?? 0)}">`;
       } else {
@@ -908,7 +908,7 @@
       </div></div>
       <div class="sys-row"><div><b>کاهش حرکت</b><small>انیمیشن‌ها و جشن‌ها کم‌رنگ می‌شوند.</small></div>
         <button class="btn alt sm" type="button" id="sysMotion" aria-pressed="${store.get('motion', 'full') === 'calm'}">${store.get('motion', 'full') === 'calm' ? 'فعال' : 'خاموش'}</button></div>
-      <div class="sys-row"><div><b>سقف کار جبرانی روز</b><small>بیشتر از این عدد، هشدار عقب‌ماندگی نشان داده می‌شود.</small></div>
+      <div class="sys-row"><div><b>آستانهٔ هشدار عقب‌ماندگی</b><small>بیشتر از این عدد، هشدار عقب‌ماندگی نشان داده می‌شود.</small></div>
         <button class="btn alt sm" type="button" id="sysCap">${toFa(store.get('backlogCap', 4))} کار</button></div>
       <div class="sys-row"><div><b>کارت اشتراک هفتگی</b><small>تصویر PNG از خلاصهٔ هفته، بدون ارسال داده.</small></div>
         <button class="btn alt sm" type="button" id="sysShare">ساخت تصویر</button></div>
@@ -932,12 +932,12 @@
         e.target.setAttribute('aria-pressed', String(next === 'calm'));
       }
       if (e.target.closest('#sysCap')) {
-        promptDialog('سقف کار جبرانی در روز چند زنگ باشد؟', String(store.get('backlogCap', 4)), { type: 'number', min: 1, max: 20, title: 'سقف کار جبرانی' })
+        promptDialog('هشدار پس از چند زنگ عقب‌مانده نمایش داده شود؟', String(store.get('backlogCap', 4)), { type: 'number', min: 1, max: 20, title: 'آستانهٔ هشدار' })
           .then((v) => {
             if (v == null) return;
             store.set('backlogCap', Number(v));
             e.target.textContent = toFa(v) + ' کار';
-            notify('سقف روزانه روی ' + toFa(v) + ' کار تنظیم شد.', 'success');
+            notify('آستانهٔ هشدار روی ' + toFa(v) + ' کار تنظیم شد.', 'success');
           });
       }
       if (e.target.closest('#sysShare')) shareCard();

@@ -959,3 +959,24 @@ html[data-theme="light"] table th{color:#39216f!important;background:#f0ebfa!imp
 html[data-theme="light"] #reportTable td{color:#29243a}
 html[data-theme="light"] #reportTable td b{color:#241d38}
 html[data-theme="light"] .report-day{color:#39216f}
+
+/* Z — ناوبری پنج‌گانه و بازگشت زیرصفحه‌ها */
+body .bottom-nav{direction:rtl}
+body .bottom-nav button{min-width:0}
+body .bottom-nav button small{font-size:10px;white-space:nowrap}
+body .bottom-nav button:nth-child(3){color:var(--accent);font-weight:bold}
+body .settings-subhead{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
+body .settings-back{display:inline-flex;align-self:flex-start;align-items:center;justify-content:center;width:52px;height:48px;background:var(--surface,#30243f)!important;border:1px solid var(--line)!important;border-radius:14px!important;color:var(--text)!important;box-shadow:0 3px 12px #0001!important;font:24px sans-serif!important}
+html[data-theme="light"] body .settings-back{background:#f2edf8!important;color:#392455!important}
+body .settings-back svg{transform:none!important}
+body .theme-quick{font-family:sans-serif;font-size:23px}
+body .part-actions{display:flex;gap:6px;flex-wrap:wrap}
+body #mistakeTrends{display:grid;gap:12px}
+
+/* Y — دیالوگ نتیجهٔ تست: قانون مخفی‌سازی فوتر سایت نباید دکمهٔ ثبت را پنهان کند. */
+body .test-check-dialog footer{display:flex!important;flex-shrink:0;background:inherit}
+body .test-check-dialog header{flex-shrink:0}
+html[data-theme="light"] .test-check-dialog{background:#fff;color:#30223e;border-color:#d9cdea}
+html[data-theme="light"] .test-check-dialog p,html[data-theme="light"] .test-check-dialog header strong{color:#645475}
+html[data-theme="light"] .test-check-item{border-color:#d9cdea;background:#f6f1fc}
+html[data-theme="light"] .test-check-item:has(input:checked){background:#6844aa;color:#fff}
