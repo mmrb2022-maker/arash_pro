@@ -2143,7 +2143,7 @@ $('resetDemo').onclick = async () => {
 document.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => showPage(b.dataset.jump));
 
 $('themeToggle').onclick = toggleTheme;
-$('toolbarTheme').onclick = toggleTheme;
+if ($('toolbarTheme')) $('toolbarTheme').onclick = toggleTheme;
 
 $('themeSelect').onchange = e => saveTheme(e.target.value);
 

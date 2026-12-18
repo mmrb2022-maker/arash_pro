@@ -1,17 +1,17 @@
 /* ARASH Pro — Service Worker
    راهبرد: پوستهٔ برنامه از کش، دارایی‌ها «کش + تازه‌سازی پس‌زمینه».
    با هر انتشار، VER را بالا ببر؛ کلید کش از همین ساخته می‌شود. */
-const VER = '2.2.1';
+const VER = '2.2.2';
 const CACHE = 'arash-pro-v' + VER;
 const ASSETS = [
   './',
   './index.html',
-  './app.css',
-  './system.css',
-  './system.js',
-  './data.js',
-  './ui.js',
-  './boot.js',
+  './app.css?v=2.2.2',
+  './system.css?v=2.2.2',
+  './system.js?v=2.2.2',
+  './data.js?v=2.2.2',
+  './ui.js?v=2.2.2',
+  './boot.js?v=2.2.2',
   './manifest.webmanifest',
   './brand/icon-dark.png',
   './brand/icon-light.png',
@@ -23,14 +23,14 @@ const ASSETS = [
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE)
-      .then(c => Promise.all(ASSETS.map(a => c.add(a).catch(() => null))))
+      .then(c => c.addAll(ASSETS.map(url => new Request(url, { cache: 'reload' }))))
   );
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('arash-pro-v') && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -42,26 +42,24 @@ self.addEventListener('fetch', event => {
   // صفحه‌ها: شبکه اول، آفلاین از کش
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req).then(res => {
+      fetch(req, { cache: 'no-store' }).then(res => {
+        if (!res.ok) throw new Error('Navigation failed');
         const copy = res.clone();
-        caches.open(CACHE).then(c => c.put('./index.html', copy));
+        event.waitUntil(caches.open(CACHE).then(c => c.put('./index.html', copy)).catch(() => null));
         return res;
       }).catch(() => caches.match('./index.html').then(hit => hit || caches.match('./')))
     );
     return;
   }
 
-  // دارایی‌ها: از کش بده، هم‌زمان تازه کن (نسخهٔ کهنه تا ابد نمی‌ماند)
+  // فایل‌های نسخه‌دار هرگز با فایل نسخهٔ دیگر جایگزین نمی‌شوند.
   event.respondWith(
-    caches.match(req).then(hit => {
-      const fresh = fetch(req).then(res => {
-        if (res && res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then(c => c.put(req, copy)).catch(() => null);
-        }
-        return res;
-      }).catch(() => hit);
-      return hit || fresh;
+    caches.open(CACHE).then(async cache => {
+      const hit = await cache.match(req);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok) await cache.put(req, res.clone());
+      return res;
     })
   );
 });

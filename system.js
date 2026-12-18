@@ -794,8 +794,9 @@
       el.className = 'toast';
       el.innerHTML = `<i aria-hidden="true">↓</i><span>نسخهٔ تازهٔ آرش آماده است. <button class="btn alt sm" type="button" style="min-height:32px">به‌روزرسانی</button></span>`;
       el.querySelector('button').addEventListener('click', () => {
+        const button=el.querySelector('button'); button.disabled=true; button.textContent='در حال به‌روزرسانی…';
+        navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
         worker.postMessage({ type: 'SKIP_WAITING' });
-        setTimeout(() => location.reload(), 400);
       });
       host.appendChild(el);
       setTimeout(() => el.remove(), 20000);
