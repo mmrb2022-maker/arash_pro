@@ -1880,7 +1880,7 @@ function formatClock(ms) {
   const m = Math.floor((total % 3600) / 60);
   const s = total % 60;
   const pad = n => String(n).padStart(2, '0');
-  return (h ? h + ':' : '') + pad(m) + ':' + pad(s);
+  return faNum((h ? h + ':' : '') + pad(m) + ':' + pad(s));
 }
 function focusBar() { return $('focusBar'); }
 
