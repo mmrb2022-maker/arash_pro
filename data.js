@@ -43,6 +43,140 @@ let db = null;
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)),
   days = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه'];
 
+/* ============================================================
+   تقویم جلالی (هجری شمسی) — الگوریتم خیامی/بیرشک، بدون وابستگی
+   همهٔ کلیدهای ذخیره‌سازی ISO میلادی می‌مانند؛ این توابع فقط نمایش.
+   ============================================================ */
+const J_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+
+function faNum(n) {
+  return String(n).replace(/[0-9]/g, c => FA_DIGITS[+c])
+ }
+function jDiv(a, b) { return ~~(a / b) }
+function jMod(a, b) { return a - ~~(a / b) * b }
+
+function jalCal(jy, withoutLeap) {
+  const breaks = [-61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210, 1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178];
+  let bl = breaks.length,
+   gy = jy + 621,
+   leapJ = -14,
+   jp = breaks[0],
+   jm, jump, leap, leapG, march, n, i;
+  if (jy < jp || jy >= breaks[bl - 1]) throw new Error('سال جلالی نامعتبر: ' + jy);
+  for (i = 1; i < bl; i += 1) {
+   jm = breaks[i];
+   jump = jm - jp;
+   if (jy < jm) break;
+   leapJ = leapJ + jDiv(jump, 33) * 8 + jDiv(jMod(jump, 33), 4);
+   jp = jm;
+  }
+  n = jy - jp;
+  leapJ = leapJ + jDiv(n, 33) * 8 + jDiv(jMod(n, 33) + 3, 4);
+  if (jMod(jump, 33) === 4 && jump - n === 4) leapJ += 1;
+  leapG = jDiv(gy, 4) - jDiv((jDiv(gy, 100) + 1) * 3, 4) - 150;
+  march = 20 + leapJ - leapG;
+  if (!withoutLeap) {
+   if (jump - n < 6) n = n - jump + jDiv(jump + 4, 33) * 33;
+   leap = jMod(jMod(n + 1, 33) - 1, 4);
+   if (leap === -1) leap = 4;
+  }
+  return { leap: leap, gy: gy, march: march }
+ }
+
+function g2d(gy, gm, gd) {
+  let d = jDiv((gy + jDiv(gm - 8, 6) + 100100) * 1461, 4) + jDiv(153 * jMod(gm + 9, 12) + 2, 5) + gd - 34840408;
+  return d - jDiv(jDiv(gy + 100100 + jDiv(gm - 8, 6), 100) * 3, 4) + 752
+ }
+function d2g(jdn) {
+  let j = 4 * jdn + 139361631;
+  j = j + jDiv(jDiv(4 * jdn + 183187720, 146097) * 3, 4) * 4 - 3908;
+  let i = jDiv(jMod(j, 1461), 4) * 5 + 308,
+   gd = jDiv(jMod(i, 153), 5) + 1,
+   gm = jMod(jDiv(i, 153), 12) + 1,
+   gy = jDiv(j, 1461) - 100100 + jDiv(8 - gm, 6);
+  return { gy: gy, gm: gm, gd: gd }
+ }
+function j2d(jy, jm, jd) {
+  let r = jalCal(jy, true);
+  return g2d(r.gy, 3, r.march) + (jm - 1) * 31 - jDiv(jm, 7) * (jm - 7) + jd - 1
+ }
+function d2j(jdn) {
+  let gy = d2g(jdn).gy,
+   jy = gy - 621,
+   r = jalCal(jy, false),
+   jdn1f = g2d(gy, 3, r.march),
+   k = jdn - jdn1f,
+   jm, jd;
+  if (k >= 0) {
+   if (k <= 185) {
+    jm = 1 + jDiv(k, 31);
+    jd = jMod(k, 31) + 1;
+    return { jy: jy, jm: jm, jd: jd }
+   }
+   k -= 186;
+  } else {
+   jy -= 1;
+   k += 179;
+   if (r.leap === 1) k += 1;
+  }
+  jm = 7 + jDiv(k, 30);
+  jd = jMod(k, 30) + 1;
+  return { jy: jy, jm: jm, jd: jd }
+ }
+
+function isLeapJalaliYear(jy) { return jalCal(jy, false).leap === 0 }
+function jMonthLength(jy, jm) {
+  if (jm <= 6) return 31;
+  if (jm <= 11) return 30;
+  return isLeapJalaliYear(jy) ? 30 : 29
+ }
+function isoJalali(iso) {
+  let [gy, gm, gd] = String(iso).slice(0, 10).split('-').map(Number);
+  return d2j(g2d(gy, gm, gd))
+ }
+function jalaliISO(jy, jm, jd) {
+  let g = d2g(j2d(jy, jm, jd)),
+   p = n => String(n).padStart(2, '0');
+  return `${g.gy}-${p(g.gm)}-${p(g.gd)}`
+ }
+function addJalaliMonths(jy, jm, delta) {
+  let total = jy * 12 + (jm - 1) + delta;
+  return { jy: Math.floor(total / 12), jm: (jMod(total, 12)) + 1 }
+ }
+/* دامنهٔ کامل یک ماه جلالی به تاریخ ISO */
+function jalaliMonthRange(jy, jm) {
+  let start = jalaliISO(jy, jm, 1),
+   len = jMonthLength(jy, jm),
+   end = jalaliISO(jy, jm, len);
+  return { start: start, end: end, length: len, offset: dayIndex(start) }
+ }
+
+/* ---------- قالب‌بندی نمایشی ---------- */
+function formatJalali(iso, opts = {}) {
+  let j = isoJalali(iso),
+   wd = opts.weekday ? days[dayIndex(iso)] + ' ' : '',
+   head = faNum(j.jd) + ' ' + J_MONTHS[j.jm - 1];
+  if (opts.style === 'short') return head
+  if (opts.style === 'month-year') return J_MONTHS[j.jm - 1] + ' ' + faNum(j.jy)
+  if (opts.style === 'numeric') return faNum(j.jy) + '/' + faNum(String(j.jm).padStart(2, '0')) + '/' + faNum(String(j.jd).padStart(2, '0'))
+  return wd + head + ' ' + faNum(j.jy)
+ }
+function formatGregorian(iso, opts = {}) {
+  let [gy, gm, gd] = String(iso).slice(0, 10).split('-').map(Number),
+   G_MONTHS = ['ژانویه', 'فوریه', 'مارس', 'آوریل', 'مه', 'ژوئن', 'ژوئیه', 'اوت', 'سپتامبر', 'اکتبر', 'نوامبر', 'دسامبر'],
+   wd = opts.weekday ? days[dayIndex(iso)] + ' ' : '',
+   head = faNum(gd) + ' ' + G_MONTHS[gm - 1];
+  if (opts.style === 'short') return head
+  if (opts.style === 'month-year') return G_MONTHS[gm - 1] + ' ' + faNum(gy)
+  if (opts.style === 'numeric') return faNum(gy) + '/' + faNum(String(gm).padStart(2, '0')) + '/' + faNum(String(gd).padStart(2, '0'))
+  return wd + head + ' ' + faNum(gy)
+ }
+function formatDate(iso, system, opts = {}) {
+  if (!iso) return '';
+  return (system === 'gregorian' ? formatGregorian : formatJalali)(iso, opts)
+ }
+
 function localDate(d = new Date()) {
   let x = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
   return x.toISOString().slice(0, 10)
@@ -726,6 +860,9 @@ async function replaceAll(data) {
   setting,
   /* ابزار تاریخ و زمان */
   localDate, dayIndex, clockMinutes, validTimeRange, validWholeCount, validISODate, weekStart,
+  /* تقویم جلالی */
+  J_MONTHS, faNum, isoJalali, jalaliISO, jMonthLength, addJalaliMonths, jalaliMonthRange,
+  isLeapJalaliYear, formatJalali, formatGregorian, formatDate,
   /* منطق برنامه */
   slotActiveOn, hasOverlap, defaultMakeupSlot, makeupConfig, dayCounts,
   dailyParts, weeklyPreset, buildPresetSlots, slotsForDate,

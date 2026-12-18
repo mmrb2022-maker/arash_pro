@@ -316,3 +316,31 @@ body.focus-mode .hero{filter:saturate(.7) brightness(.85)}
 .mini-progress-ring.focus{background:conic-gradient(#72c9b6 var(--pct,60%),rgba(255,255,255,.12) 0)}
 @media(max-width:420px){.focus-clock{font-size:22px}}
 @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ============================================================
+   تقویم شمسی و انتخابگر نوع تقویم
+   ============================================================ */
+.seg{display:inline-flex;gap:4px;padding:4px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+.seg-btn{flex:1;padding:9px 14px;border:0;border-radius:10px;background:transparent;color:#cfc3e6;font-family:inherit;font-size:13px;cursor:pointer;transition:.18s}
+.seg-btn.active{background:linear-gradient(140deg,#8e6ad6,#6f4bb8);color:#fff;box-shadow:0 6px 18px rgba(110,70,190,.35)}
+html[data-theme="light"] .seg{background:rgba(0,0,0,.05);border-color:rgba(0,0,0,.1)}
+html[data-theme="light"] .seg-btn{color:#4a3d63}
+html[data-theme="light"] .seg-btn.active{color:#fff}
+.date-echo{font-size:12px;color:#b9a9d6;margin:-4px 0 10px}
+html[data-theme="light"] .date-echo{color:#5e4f7a}
+#monthGrid .cal-pad{min-height:44px}
+#monthGrid .daybtn.today{box-shadow:0 0 0 2px rgba(183,155,255,.55) inset}
+#monthLabel{font-size:15px;font-weight:600;letter-spacing:.2px}
+
+/* پاک‌سازی سلول‌های خالی و سرستون‌های تقویم */
+#monthGrid .cal-pad{background:transparent!important;border:0!important;box-shadow:none!important;min-height:40px;aspect-ratio:1/1}
+#monthGrid>div.stats:after{display:none!important}
+#monthGrid>div.stats{letter-spacing:0}
+#calendarWeekStrip .daybtn small{opacity:.8}
+
+/* کنتراست دکمه‌ها در تم روشن */
+html[data-theme="light"] .btn.alt{background:#efe9f9!important;color:#4b3573!important;border:1px solid #e0d6f0!important}
+html[data-theme="light"] .btn.red{background:#ffecec!important;color:#a83232!important;border:1px solid #f6d3d3!important}
+html[data-theme="light"] .btn{color:#fff}
+html[data-theme="light"] .btn.sm.alt{color:#4b3573!important}
+html[data-theme="light"] .date-echo{color:#5e4f7a!important}

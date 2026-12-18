@@ -6,7 +6,7 @@
 (() => {
  'use strict';
 
- const { demoMode, safeStorage, stores, days, uid, ready, openDB, all, get, put, del, clear, replaceAll, setting, localDate, dayIndex, clockMinutes, validTimeRange, validWholeCount, validISODate, weekStart, slotActiveOn, hasOverlap, defaultMakeupSlot, makeupConfig, dayCounts, dailyParts, weeklyPreset, buildPresetSlots, slotsForDate, mistakeStateAt, resourceProgressTotals, chartActivityTotals, chartHeatmapActivity, reportRecordHasProgress, autoAllocateBacklog, ensurePastRecords, checksum, normalizeBackupStores, validateBackupData, seedDemoData } = window.ARASH;
+ const { demoMode, safeStorage, stores, days, uid, ready, openDB, all, get, put, del, clear, replaceAll, setting, localDate, dayIndex, clockMinutes, validTimeRange, validWholeCount, validISODate, weekStart, slotActiveOn, hasOverlap, defaultMakeupSlot, makeupConfig, dayCounts, dailyParts, weeklyPreset, buildPresetSlots, slotsForDate, mistakeStateAt, resourceProgressTotals, chartActivityTotals, chartHeatmapActivity, reportRecordHasProgress, autoAllocateBacklog, ensurePastRecords, checksum, normalizeBackupStores, validateBackupData, seedDemoData, J_MONTHS, faNum, isoJalali, jalaliISO, jMonthLength, addJalaliMonths, jalaliMonthRange, formatJalali, formatGregorian } = window.ARASH;
 
  /* ---------- وضعیت محلی رابط ---------- */
  const $ = id => document.getElementById(id);
@@ -180,13 +180,26 @@ window.addEventListener('scroll', () => {
 
 updateToolbar();
 
+/* سیستم تقویم نمایشی: جلالی (پیش‌فرض) یا میلادی */
+let calSystem = 'jalali';
+
+function setCalSystem(v) {
+  calSystem = v === 'gregorian' ? 'gregorian' : 'jalali';
+  document.documentElement.dataset.calendar = calSystem;
+  return calSystem
+ }
+
+function dLabel(iso, opts = {}) {
+  if (!iso) return '';
+  return (calSystem === 'gregorian' ? formatGregorian : formatJalali)(String(iso).slice(0, 10), opts)
+ }
+
 function dateLabel(date) {
-  return new Intl.DateTimeFormat('fa-IR-u-ca-gregory', {
-   weekday: 'long',
-   year: 'numeric',
-   month: 'long',
-   day: 'numeric'
-  }).format(new Date(date + 'T12:00:00'))
+  return dLabel(date, { weekday: true })
+ }
+
+function dShort(date) {
+  return dLabel(date, { style: 'short' })
  }
 
 async function applyPresetSchedule() {
@@ -1141,7 +1154,7 @@ async function renderCharts() {
    let rs = records.filter(r => r.date === dt);
    return chartHeatmapActivity(rs)
   });
-  $('chartHeatmap').innerHTML = `<div class="chart-sub">۱۲ هفتهٔ گذشته · شدت فعالیت روزانه</div><div class="heatmap">${heatDates.map((dt,i)=>{let v=heatVals[i],mx=Math.max(1,...heatVals),level=v?Math.min(4,Math.max(1,Math.ceil(v/mx*4))):0;return `<div class="heat-cell" data-level="${level}" title="${dt}: ${v} واحد فعالیت"></div>`}).join('')}</div><div class="heat-legend">کمتر <i></i><i></i><i></i><i></i><i></i> بیشتر</div>`;
+  $('chartHeatmap').innerHTML = `<div class="chart-sub">۱۲ هفتهٔ گذشته · شدت فعالیت روزانه</div><div class="heatmap">${heatDates.map((dt,i)=>{let v=heatVals[i],mx=Math.max(1,...heatVals),level=v?Math.min(4,Math.max(1,Math.ceil(v/mx*4))):0;return `<div class="heat-cell" data-level="${level}" title="${esc(dateLabel(dt))} · ${fa(v)} واحد فعالیت"></div>`}).join('')}</div><div class="heat-legend">کمتر <i></i><i></i><i></i><i></i><i></i> بیشتر</div>`;
   let pl = data.planned;
   $('chartPlanned').innerHTML = `<div class="planned-legend"><span><i style="background:#b89ae8"></i>برنامه</span><span><i style="background:#72c9b6"></i>انجام‌شده</span></div>${[['صفحات',pl.pages,pl.donePages],['تست',pl.tests,pl.doneTests],['زنگ‌ها',pl.sessions,pl.doneSessions]].map(([label,total,done])=>`<div class="chart-bar-row" style="grid-template-columns:75px 1fr 86px;margin:13px 0"><span class="chart-bar-label">${label}</span><div class="chart-bar-track" style="height:12px"><div style="display:flex;width:100%;height:100%"><div style="width:${total?Math.min(100,done/total*100):0}%;background:linear-gradient(90deg,#72c9b6,#a3e6d8);border-radius:20px"></div></div></div><span class="chart-bar-value">${Math.round(done)} / ${Math.round(total)}</span></div>`).join('')}<div class="chart-meta">هر دو عدد «برنامه» و «انجام‌شده» در همین بازهٔ زمانی محاسبه شده‌اند.</div>`;
  }
@@ -1190,7 +1203,7 @@ async function renderBacklog(slots, records) {
    })
   }
   rows.sort((a, b) => a.r.date.localeCompare(b.r.date));
-  $('backlogList').innerHTML = rows.length ? rows.map(x => `<div class="item"><b>${esc(x.r.subject||x.s.subject)} · ${esc(activityLabel(x.r.type||x.s.type))}</b><div class="muted">${esc(x.r.date)} · مانده: ${fa(x.pg)} صفحه · ${fa(x.ts)} تست</div></div>`).join('') : '<div class="empty">عقب‌ماندگی‌ای وجود ندارد.</div>'
+  $('backlogList').innerHTML = rows.length ? rows.map(x => `<div class="item"><b>${esc(x.r.subject||x.s.subject)} · ${esc(activityLabel(x.r.type||x.s.type))}</b><div class="muted">${esc(dShort(x.r.date))} · مانده: ${fa(x.pg)} صفحه · ${fa(x.ts)} تست</div></div>`).join('') : '<div class="empty">عقب‌ماندگی‌ای وجود ندارد.</div>'
  }
 
 async function addMakeup() {
@@ -1265,6 +1278,8 @@ async function renderMakeups() {
 
 async function loadSettings() {
   let s = await setting();
+  setCalSystem(s.calendarSystem);
+  paintCalChoice();
   $('sStartDate').value = s.startDate || localDate();
   $('sGoal').value = s.goal || '';
   applyTheme(s.theme || getSavedTheme() || 'dark');
@@ -1280,6 +1295,28 @@ async function loadSettings() {
    html += '</div></section>';
   }
   $('makeupDaySettings').innerHTML = html;
+ }
+
+function paintCalChoice() {
+  const jal = $('calJalali'), greg = $('calGregorian');
+  if (!jal || !greg) return;
+  jal.classList.toggle('active', calSystem === 'jalali');
+  greg.classList.toggle('active', calSystem === 'gregorian');
+  if ($('calNote')) $('calNote').textContent = calSystem === 'jalali'
+   ? 'همهٔ تاریخ‌ها شمسی نمایش داده می‌شوند؛ داده‌ها در پس‌زمینه میلادی ذخیره می‌شوند تا هیچ سابقه‌ای جابه‌جا نشود.'
+   : 'تاریخ‌ها میلادی نمایش داده می‌شوند؛ ذخیره‌سازی همچنان میلادی است و تغییر تقویم هیچ سابقه‌ای را جابه‌جا نمی‌کند.'
+ }
+
+async function chooseCalSystem(v) {
+  setCalSystem(v);
+  paintCalChoice();
+  const old = await setting();
+  await put('settings', { ...old, id: old.id || 'main', calendarSystem: calSystem });
+  if ($('headerDate')) $('headerDate').textContent = dateLabel(localDate());
+  if ($('todayText')) $('todayText').textContent = dateLabel(selectedDate);
+  await render();
+  await renderCalendar();
+  notify(calSystem === 'jalali' ? 'تقویم روی شمسی تنظیم شد.' : 'تقویم روی میلادی تنظیم شد.');
  }
 
 async function saveSettings() {
@@ -1336,24 +1373,39 @@ async function saveSettings() {
  }
 
 async function renderCalendar() {
-  let y = monthCursor.getFullYear(),
-   m = monthCursor.getMonth();
-  $('monthLabel').textContent = new Intl.DateTimeFormat('fa-IR-u-ca-gregory', {
-   month: 'long',
-   year: 'numeric'
-  }).format(monthCursor);
-  let first = new Date(y, m, 1),
-   offset = (first.getDay() + 1) % 7,
-   count = new Date(y, m + 1, 0).getDate(),
-   html = days.map(d => `<div class="stats" style="text-align:center;font-size:11px">${d}</div>`).join(''),
-   [records, slots] = await Promise.all([all('records'), all('slots')]),
+  let [records, slots] = await Promise.all([all('records'), all('slots')]),
    today = localDate(),
-   range = range90();
-  for (let i = 0; i < offset; i++) html += '<div></div>';
-  for (let d = 1; d <= count; d++) {
-   let dt = localDate(new Date(y, m, d)),
+   range = range90(),
+   cells = [],
+   label = '',
+   daysInMonth = 0,
+   offset = 0;
+
+  if (calSystem === 'gregorian') {
+   const y = monthCursor.getFullYear(),
+    m = monthCursor.getMonth();
+   label = formatGregorian(localDate(new Date(y, m, 1)), { style: 'month-year' });
+   const first = new Date(y, m, 1);
+   offset = (first.getDay() + 1) % 7;
+   daysInMonth = new Date(y, m + 1, 0).getDate();
+   for (let d = 1; d <= daysInMonth; d++) cells.push({ iso: localDate(new Date(y, m, d)), num: d });
+  } else {
+   const j = isoJalali(localDate(monthCursor)),
+    rg = jalaliMonthRange(j.jy, j.jm);
+   label = J_MONTHS[j.jm - 1] + ' ' + faNum(j.jy);
+   offset = rg.offset;
+   daysInMonth = rg.length;
+   for (let d = 1; d <= daysInMonth; d++) cells.push({ iso: jalaliISO(j.jy, j.jm, d), num: d });
+  }
+
+  $('monthLabel').textContent = label;
+
+  let html = days.map(d => `<div class="stats" style="text-align:center;font-size:11px">${d}</div>`).join('');
+  for (let i = 0; i < offset; i++) html += '<div class="cal-pad"></div>';
+
+  for (const cell of cells) {
+   const dt = cell.iso,
     inRange = dt >= range.start && dt <= range.end,
-    di = dayIndex(dt),
     dayRecords = records.filter(r => r.date === dt),
     planned = slotsForDate(slots, records, dt),
     bySlot = new Map(dayRecords.map(r => [r.slotId, r])),
@@ -1361,8 +1413,9 @@ async function renderCalendar() {
     finalMissed = past && planned.some(s => s.type === 'نهایی' && bySlot.get(s.id)?.status !== 'done'),
     bad = past && planned.length > 0 && planned.some(s => bySlot.get(s.id)?.status !== 'done'),
     good = past && planned.length > 0 && planned.every(s => bySlot.get(s.id)?.status === 'done'),
-    bg = finalMissed ? '#e0485f' : bad ? '#e0a13a' : good ? '#2fae7a' : '#8d8f9c';
-   html += `<button class="daybtn" data-date="${dt}" ${inRange?'':'disabled'} style="min-width:0;opacity:${inRange?1:.35};--daybg:${bg};border:${dt===selectedCalendarDate?'2px solid #b79bff':'1px solid transparent'}">${fa(d)}</button>`
+    bg = finalMissed ? '#e0485f' : bad ? '#e0a13a' : good ? '#2fae7a' : '#8d8f9c',
+    isToday = dt === today;
+   html += `<button class="daybtn ${dt === selectedCalendarDate ? 'active' : ''} ${isToday ? 'today' : ''}" data-date="${dt}" title="${esc(dateLabel(dt))}" ${inRange ? '' : 'disabled'} style="min-width:0;opacity:${inRange?1:.35};--daybg:${bg};border:${dt === selectedCalendarDate ? '2px solid #b79bff' : '1px solid transparent'}">${faNum(cell.num)}</button>`
   }
   $('monthGrid').innerHTML = html;
   $('calendarWeekStrip').innerHTML = days.map((d, i) => {
@@ -1370,8 +1423,9 @@ async function renderCalendar() {
    dt.setDate(dt.getDate() - dayIndex(selectedCalendarDate) + i);
    let ds = localDate(dt),
     rg = range90(),
-    ok = ds >= rg.start && ds <= rg.end;
-   return `<button class="daybtn ${ds===selectedCalendarDate?'active':''}" data-date="${ds}" ${ok?'':'disabled'}>${d}<small>${fa(dt.getDate())}</small></button>`
+    ok = ds >= rg.start && ds <= rg.end,
+    num = calSystem === 'gregorian' ? dt.getDate() : isoJalali(ds).jd;
+   return `<button class="daybtn ${ds===selectedCalendarDate?'active':''}" data-date="${ds}" title="${esc(dateLabel(ds))}" ${ok?'':'disabled'}>${d}<small>${faNum(num)}</small></button>`
   }).join('')
  }
 
@@ -1397,6 +1451,9 @@ function range90() {
 async function buildReport() {
   let start = weekStart($('reportDate').value || localDate());
   $('reportDate').value = start;
+  const wEnd = new Date(start + 'T12:00:00');
+  wEnd.setDate(wEnd.getDate() + 6);
+  if ($('reportDateFa')) $('reportDateFa').textContent = `هفتهٔ ${dShort(start)} تا ${dShort(localDate(wEnd))}${calSystem === 'gregorian' ? '' : ' (شمسی)'}`;
   let slots = await all('slots'),
    records = await all('records'),
    rows = [],
@@ -1440,7 +1497,7 @@ async function buildReport() {
      positive = reportRecordHasProgress(r);
     return `<td class="${positive?'good':'bad'}">${esc(s.subject)}</td>`
    }).join('');
-   return `<tr><th>${day.day}<br><small>${day.date}</small></th>${cells}</tr>`
+   return `<tr><th>${day.day}<br><small>${dShort(day.date)}</small></th>${cells}</tr>`
   }).join('');
   $('reportTable').innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody></table>`
  }
@@ -1696,23 +1753,28 @@ $('importBtn').onclick = importBackup;
 
 $('backCalendar').onclick = () => showPage('calendar');
 
+if ($('calJalali')) $('calJalali').onclick = () => chooseCalSystem('jalali');
+if ($('calGregorian')) $('calGregorian').onclick = () => chooseCalSystem('gregorian');
+
 $('makeReport').onclick = buildReport;
 
 $('printReport').onclick = () => window.print();
 
-$('prevMonth').onclick = () => {
-  let rg = range90(),
-   min = new Date(rg.start + 'T12:00:00');
-  if (monthCursor.getFullYear() > min.getFullYear() || monthCursor.getMonth() > min.getMonth()) monthCursor.setMonth(monthCursor.getMonth() - 1);
+function shiftMonth(delta) {
+  if (calSystem === 'gregorian') {
+   monthCursor.setMonth(monthCursor.getMonth() + delta);
+   renderCalendar();
+   return
+  }
+  const j = isoJalali(localDate(monthCursor)),
+   n = addJalaliMonths(j.jy, j.jm, delta);
+  monthCursor = new Date(jalaliISO(n.jy, n.jm, 1) + 'T12:00:00');
   renderCalendar()
- };
+ }
 
-$('nextMonth').onclick = () => {
-  let rg = range90(),
-   max = new Date(rg.end + 'T12:00:00');
-  if (monthCursor.getFullYear() < max.getFullYear() || monthCursor.getMonth() < max.getMonth()) monthCursor.setMonth(monthCursor.getMonth() + 1);
-  renderCalendar()
- };
+$('prevMonth').onclick = () => shiftMonth(-1);
+
+$('nextMonth').onclick = () => shiftMonth(1);
 
 $('thisMonth').onclick = () => {
   let rg = range90(),
@@ -1929,7 +1991,7 @@ function restoreTimer() {
   paintTimer();
   if (timerState.date && timerState.date !== selectedDate) {
     // تایمر از روز دیگری مانده؛ حواس کاربر را جمع می‌کنیم
-    notify(`یک تایمر باز از ${timerState.date} مانده است. آن را تمام کن یا لغو کن.`);
+    notify(`یک تایمر باز از ${dShort(timerState.date)} مانده است. آن را تمام کن یا لغو کن.`);
   }
   if (timerState.hiddenAt) {
     const away = Date.now() - timerState.hiddenAt;
@@ -1982,6 +2044,11 @@ if ($('focusCancel')) $('focusCancel').addEventListener('click', async () => {
 (async () => {
   try {
    await ARASH.ready();
+   try {
+    const bootSettings = await setting();
+    setCalSystem(bootSettings.calendarSystem);
+    paintCalChoice();
+   } catch (e) { setCalSystem('jalali') }
    if (demoMode) await seedDemoData();
    let initialCfg = await setting();
    applyTheme(initialCfg.theme || getSavedTheme() || 'dark');
