@@ -180,6 +180,15 @@ window.addEventListener('scroll', () => {
 
 updateToolbar();
 
+/* هدف روزانهٔ دقیقهٔ مفید (تنظیمات → قوانین و عملکرد برنامه) */
+let focusGoal = 90;
+
+function setFocusGoal(v) {
+  const n = Number(v);
+  focusGoal = Number.isFinite(n) && n > 0 ? Math.round(n) : 90;
+  return focusGoal
+ }
+
 /* سیستم تقویم نمایشی: جلالی (پیش‌فرض) یا میلادی */
 let calSystem = 'jalali';
 
@@ -782,7 +791,13 @@ function renderDashboardProgress(resources, records, allocations) {
   const todayFocus = records
    .filter(r => r.date === selectedDate && r.effectiveMs)
    .reduce((n, r) => n + (r.effectiveMs || 0), 0);
-  const focusCard = `<div class="mini-progress-card"><div class="mini-progress-ring focus"><span>${fa(Math.round(todayFocus / 60000))}</span></div><div><b>دقیقهٔ مفید امروز</b><small>${todayFocus ? 'با تایمر تمرکز ثبت شده' : 'هنوز تایمری اجرا نشده'}</small></div></div>`;
+  const focusMin = Math.round(todayFocus / 60000),
+   goalPct = focusGoal ? Math.min(100, focusMin / focusGoal * 100) : 0,
+   goalTone = goalPct >= 100 ? 'goal-hit' : goalPct >= 50 ? 'goal-mid' : 'goal-low',
+   goalNote = focusGoal
+    ? `${fa(focusMin)} از ${fa(focusGoal)} دقیقه`
+    : `${fa(focusMin)} دقیقه ثبت‌شده`,
+   focusCard = `<div class="mini-progress-card focus-goal"><div class="mini-progress-ring ${goalTone}" style="--value:${goalPct.toFixed(1)}%"><span>${faPct(goalPct, 0)}</span></div><div><b>دقیقهٔ مفید امروز</b><small>${goalNote}${goalPct >= 100 ? ' · هدف کامل شد' : ''}</small></div></div>`;
   $('dashboardProgress').innerHTML = `<div class="mini-progress-card"><div class="mini-progress-ring" style="--value:${pp}%"><span>${faPct(pp)}</span></div><div><b>پیشرفت صفحات</b><small>${fa(pDone)} از ${fa(pTotal)} صفحه</small></div></div><div class="mini-progress-card"><div class="mini-progress-ring silver" style="--value:${tp}%"><span>${faPct(tp)}</span></div><div><b>پیشرفت تست‌ها</b><small>${fa(tDone)} از ${fa(tTotal)} تست</small></div></div>` + focusCard;
  }
 
@@ -957,19 +972,20 @@ function chartEsc(v) {
   return esc(v)
  }
 
-function chartLine(values, colorClass) {
+function chartLine(values, colorClass, opts = {}) {
   if (!values.length) return '';
+  const goal = Number(opts.goal) || 0;
   let w = 340,
    h = 142,
    l = 22,
    r = 8,
    t = 12,
    b = 24,
-   max = Math.max(1, ...values),
+   max = Math.max(1, ...values, goal),
    x = i => l + (values.length < 2 ? 0 : i * (w - l - r) / (values.length - 1)),
    y = v => h - b - (v / max) * (h - t - b),
    pts = values.map((v, i) => `${x(i)},${y(v)}`).join(' ');
-  return `<svg class="chart-svg" viewBox="0 0 ${w} ${h}" role="img"><line class="chart-gridline" x1="${l}" y1="${t}" x2="${w-r}" y2="${t}"/><line class="chart-gridline" x1="${l}" y1="${(t+h-b)/2}" x2="${w-r}" y2="${(t+h-b)/2}"/><line class="chart-gridline" x1="${l}" y1="${h-b}" x2="${w-r}" y2="${h-b}"/><polyline class="${colorClass}" points="${pts}"/>${values.map((v,i)=>`<circle class="${colorClass==='chart-line-a'?'chart-dot-a':'chart-dot-b'}" cx="${x(i)}" cy="${y(v)}" r="3.4"><title>${v}</title></circle>`).join('')}<text x="${l}" y="${h-5}">شروع</text><text x="${w-r}" y="${h-5}" text-anchor="end">آخرین</text></svg>`
+  return `<svg class="chart-svg" viewBox="0 0 ${w} ${h}" role="img"><line class="chart-gridline" x1="${l}" y1="${t}" x2="${w-r}" y2="${t}"/><line class="chart-gridline" x1="${l}" y1="${(t+h-b)/2}" x2="${w-r}" y2="${(t+h-b)/2}"/><line class="chart-gridline" x1="${l}" y1="${h-b}" x2="${w-r}" y2="${h-b}"/>${goal ? `<line class="chart-goal-line" x1="${l}" y1="${y(goal)}" x2="${w-r}" y2="${y(goal)}"/><text class="chart-goal-label" x="${l+2}" y="${Math.max(9, y(goal)-4)}">هدف ${fa(goal)}</text>` : ''}<polyline class="${colorClass}" points="${pts}"/>${values.map((v,i)=>`<circle class="${colorClass==='chart-line-a'?'chart-dot-a':'chart-dot-b'}" cx="${x(i)}" cy="${y(v)}" r="3.4"><title>${v}</title></circle>`).join('')}<text x="${l}" y="${h-5}">شروع</text><text x="${w-r}" y="${h-5}" text-anchor="end">آخرین</text></svg>`
  }
 
 function chartCard(title, sub, body) {
@@ -1140,7 +1156,12 @@ async function renderCharts() {
    const ms = recent.filter(r => r.date === dt && r.effectiveMs).reduce((n, r) => n + (r.effectiveMs || 0), 0);
    return Math.round(ms / 60000);
   });
-  $('chartTrends').insertAdjacentHTML('beforeend', chartCard('دقایق مفید', 'زمان واقعی تمرکز در هر روز', chartLine(focusSeries, 'chart-line-b') + `<div class="chart-meta">مجموع: ${focusSeries.reduce((a,b)=>a+b,0).toLocaleString('fa-IR')} دقیقه</div>`));
+  const winStart = Math.max(0, focusSeries.length - 7),
+   avg7 = Math.round(focusSeries.slice(winStart).reduce((a, b) => a + b, 0) / Math.max(1, focusSeries.length - winStart)),
+   hitDays = focusSeries.slice(winStart).filter(v => v >= focusGoal).length,
+   goalCfg = await setting();
+  setFocusGoal(goalCfg.focusGoalMinutes);
+  $('chartTrends').insertAdjacentHTML('beforeend', chartCard('دقایق مفید', `هدف روزانه: ${fa(focusGoal)} دقیقه · میانگین ۷ روز: ${fa(avg7)} دقیقه`, chartLine(focusSeries, 'chart-line-b', { goal: focusGoal }) + `<div class="chart-meta">مجموع: ${fa(focusSeries.reduce((a, b) => a + b, 0))} دقیقه</div><div class="chart-meta">${fa(Math.min(7, focusSeries.length))} روز اخیر · ${fa(hitDays)} روز به هدف رسیده</div>`));
   let me = data.mistakes,
    errline = chartLine(me.events, 'chart-line-a');
   $('chartMistakes').innerHTML = chartCard('وضعیت اشتباهات', 'وضعیت فعلی اشتباهات ثبت‌شده', `<div class="chart-status"><div><b>${me.open}</b><small>باز</small></div><div><b>${me.correct}</b><small>اصلاح‌شده</small></div><div><b>${me.repeated}</b><small>تکرارشده</small></div></div><div class="chart-meta" style="margin-top:12px">«تکرارشده» یعنی این تست بیش از یک‌بار غلط گزارش شده است.</div>`) + chartCard('روند اشتباهات', 'خطاهای جدید و تکراری در هر روز', errline + `<div class="chart-meta">${me.events.reduce((a,b)=>a+b,0)} خطا در بازهٔ انتخابی</div>`);
@@ -1180,7 +1201,7 @@ function slotHTML(s, r, mistakes, daySlots = [], testRuns = []) {
   if (done) cls += ' done';
   else if (partial) cls += ' partial';
   else if (s.type === 'نهایی') cls += ' missed';
-  return `<div class="item ${cls}"><div class="item-top"><b>${esc(s.subject)} · ${esc((s.isMakeup?'جبرانی / ':'')+activityLabel(s.type))}</b><span class="pill" dir="ltr">${esc(s.start)}–${esc(s.end)}</span></div>${r?.effectiveMs?`<div class="muted timer-line">⏱ ${fa(Math.round(r.effectiveMs/60000))} دقیقهٔ مفید${r.pagesPerHour?` · ${fa(r.pagesPerHour)} در ساعت`:''}</div>`:''}<div class="muted">برنامه: ${fa(s.pages)} صفحه · ${fa(s.tests)} تست${s.type==='مرور'?' · ظرفیت تکلیف این زنگ: '+fa(s.tests)+' تست':''}</div>${r?`<div class="muted">عملکرد: ${s.isMakeup?`${fa(r.makeupCompletedPages||0)} صفحه از تخصیص جبرانی · ${fa(r.makeupCompletedTests||0)} تست از تخصیص جبرانی`:`${fa(r.pages)} صفحه + ${fa(r.carriedPages||0)} مانده قدیمی · ${fa(r.tests)} تست + ${fa(r.carriedTests||0)} مانده قدیمی`} · ${r.checked?'تکمیل‌شده':''}</div>`:''}<div class="actions">${s.type!=='مرور'?`<button class="btn sm" data-record="${s.id}">ثبت / ویرایش عملکرد</button>`:''}${s.type!=='مرور'?`<button class="btn alt sm" data-timer-start="${s.id}">${timerIsFor(s.id)?'در حال تمرکز…':'شروع تمرکز'}</button>`:''}${s.type==='تست'?(testRuns.some(x=>x.id===s.id+'_'+selectedDate)?`<button class="btn alt sm" data-test-edit="${s.id}">ویرایش نتیجهٔ تست‌ها</button>`:`<button class="btn alt sm" data-test-submit="${s.id}">ثبت نتیجهٔ تک‌تک تست‌ها</button>`):''}${s.isMakeup?`<button class="btn alt sm" data-assign="${s.id}">تخصیص تکلیف قدیمی</button>`:''}</div>${s.type==='مرور'?`<details open><summary>تکلیف مرور · ${fa(task.length)} تست باقی‌مانده از ${fa(assigned.length)} تست این زنگ</summary>${task.length?task.map(m=>`<div class="item"><b>تست ${fa(m.number)}</b> · ${esc(m.chapter)} <span class="muted">خطا ${fa(mistakeStateAt(m,new Date(selectedDate+'T'+s.start+':00').getTime()).errors)} بار${mistakeStateAt(m,new Date(selectedDate+'T'+s.start+':00').getTime()).errors>1?' · ×'+fa(mistakeStateAt(m,new Date(selectedDate+'T'+s.start+':00').getTime()).errors):''}</span><div class="actions"><button class="btn sm" data-correct="${m.id}" data-review-slot="${s.id}">درست زدم</button><button class="btn alt sm" data-wrong="${m.id}" data-review-slot="${s.id}">اشتباه شد</button></div></div>`).join(''):assigned.length?'<div class="muted">تکالیف ثبت‌شده یا حل‌نشده، در زنگ مرور بعدی در اولویت می‌مانند.</div>':'<div class="muted">برای این زنگ اشتباهی در صف نیست.</div>'}</details>`:''}</div>`
+  return `<div class="item ${cls}"><div class="item-top"><b>${esc(s.subject)} · ${esc((s.isMakeup?'جبرانی / ':'')+activityLabel(s.type))}</b><span class="pill" dir="ltr">${esc(s.start)}–${esc(s.end)}</span></div>${r?.effectiveMs?`<div class="muted timer-line">⏱ ${fa(Math.round(r.effectiveMs/60000))} دقیقهٔ مفید${r.pagesPerHour ? ` · سرعت ${fa(r.pagesPerHour)} صفحه در ساعت` : (r.effectiveMs ? ' · صفحه‌ای ثبت نشده' : '')}</div>`:''}<div class="muted">برنامه: ${fa(s.pages)} صفحه · ${fa(s.tests)} تست${s.type==='مرور'?' · ظرفیت تکلیف این زنگ: '+fa(s.tests)+' تست':''}</div>${r?`<div class="muted">عملکرد: ${s.isMakeup?`${fa(r.makeupCompletedPages||0)} صفحه از تخصیص جبرانی · ${fa(r.makeupCompletedTests||0)} تست از تخصیص جبرانی`:`${fa(r.pages)} صفحه + ${fa(r.carriedPages||0)} مانده قدیمی · ${fa(r.tests)} تست + ${fa(r.carriedTests||0)} مانده قدیمی`} · ${r.checked?'تکمیل‌شده':''}</div>`:''}<div class="actions">${s.type!=='مرور'?`<button class="btn sm" data-record="${s.id}">ثبت / ویرایش عملکرد</button>`:''}${s.type!=='مرور'?`<button class="btn alt sm" data-timer-start="${s.id}">${timerIsFor(s.id)?'در حال تمرکز…':'شروع تمرکز'}</button>`:''}${s.type==='تست'?(testRuns.some(x=>x.id===s.id+'_'+selectedDate)?`<button class="btn alt sm" data-test-edit="${s.id}">ویرایش نتیجهٔ تست‌ها</button>`:`<button class="btn alt sm" data-test-submit="${s.id}">ثبت نتیجهٔ تک‌تک تست‌ها</button>`):''}${s.isMakeup?`<button class="btn alt sm" data-assign="${s.id}">تخصیص تکلیف قدیمی</button>`:''}</div>${s.type==='مرور'?`<details open><summary>تکلیف مرور · ${fa(task.length)} تست باقی‌مانده از ${fa(assigned.length)} تست این زنگ</summary>${task.length?task.map(m=>`<div class="item"><b>تست ${fa(m.number)}</b> · ${esc(m.chapter)} <span class="muted">خطا ${fa(mistakeStateAt(m,new Date(selectedDate+'T'+s.start+':00').getTime()).errors)} بار${mistakeStateAt(m,new Date(selectedDate+'T'+s.start+':00').getTime()).errors>1?' · ×'+fa(mistakeStateAt(m,new Date(selectedDate+'T'+s.start+':00').getTime()).errors):''}</span><div class="actions"><button class="btn sm" data-correct="${m.id}" data-review-slot="${s.id}">درست زدم</button><button class="btn alt sm" data-wrong="${m.id}" data-review-slot="${s.id}">اشتباه شد</button></div></div>`).join(''):assigned.length?'<div class="muted">تکالیف ثبت‌شده یا حل‌نشده، در زنگ مرور بعدی در اولویت می‌مانند.</div>':'<div class="muted">برای این زنگ اشتباهی در صف نیست.</div>'}</details>`:''}</div>`
  }
 
 async function renderBacklog(slots, records) {
@@ -1282,6 +1303,7 @@ async function loadSettings() {
   paintCalChoice();
   $('sStartDate').value = s.startDate || localDate();
   $('sGoal').value = s.goal || '';
+  if ($('sFocusGoal')) $('sFocusGoal').value = String(s.focusGoalMinutes || focusGoal || 90);
   applyTheme(s.theme || getSavedTheme() || 'dark');
   $('themeSelect').value = document.documentElement.dataset.theme;
   let html = '';
@@ -1341,9 +1363,16 @@ async function saveSettings() {
   }
   let requestedStart = $('sStartDate').value || old.startDate || localDate();
   if (!validISODate(requestedStart)) return notify('تاریخ شروع برنامه معتبر نیست.');
+  const goalRaw = Number($('sFocusGoal')?.value);
+  if ($('sFocusGoal') && (!Number.isInteger(goalRaw) || goalRaw < 5 || goalRaw > 600)) {
+   $('sFocusGoal').value = String(old.focusGoalMinutes || focusGoal || 90);
+   return notify('هدف دقیقهٔ مفید باید عددی صحیح بین ۵ و ۶۰۰ باشد.');
+  }
+  setFocusGoal(Number.isInteger(goalRaw) && goalRaw >= 5 ? goalRaw : (old.focusGoalMinutes || 90));
   let s = {
    ...old,
    id: 'main',
+   focusGoalMinutes: Number.isInteger(goalRaw) && goalRaw >= 5 ? goalRaw : (old.focusGoalMinutes || 90),
    theme: document.documentElement.dataset.theme || 'dark',
    goal: $('sGoal').value,
    startDate: requestedStart,
@@ -1367,9 +1396,10 @@ async function saveSettings() {
   let rg = range90();
   if (selectedCalendarDate < rg.start || selectedCalendarDate > rg.end) selectedCalendarDate = rg.start;
   monthCursor = new Date(selectedCalendarDate + 'T12:00:00');
-  notify('تنظیمات هر ۲۱ زنگ جبرانی ذخیره شد.');
   await renderMakeups();
   await renderCalendar();
+  await render();
+  notify(`تنظیمات ذخیره شد؛ هدف روزانه ${fa(focusGoal)} دقیقهٔ مفید.`);
  }
 
 async function renderCalendar() {
@@ -2047,6 +2077,7 @@ if ($('focusCancel')) $('focusCancel').addEventListener('click', async () => {
    try {
     const bootSettings = await setting();
     setCalSystem(bootSettings.calendarSystem);
+    setFocusGoal(bootSettings.focusGoalMinutes);
     paintCalChoice();
    } catch (e) { setCalSystem('jalali') }
    if (demoMode) await seedDemoData();

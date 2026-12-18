@@ -344,3 +344,19 @@ html[data-theme="light"] .btn.red{background:#ffecec!important;color:#a83232!imp
 html[data-theme="light"] .btn{color:#fff}
 html[data-theme="light"] .btn.sm.alt{color:#4b3573!important}
 html[data-theme="light"] .date-echo{color:#5e4f7a!important}
+
+/* ============================================================
+   هدف روزانهٔ دقیقهٔ مفید
+   ============================================================ */
+.mini-progress-ring.goal-low{background:conic-gradient(#b393f0 var(--value),rgba(255,255,255,.09) 0)}
+.mini-progress-ring.goal-mid{background:conic-gradient(#e5a84c var(--value),rgba(255,255,255,.09) 0)}
+.mini-progress-ring.goal-hit{background:conic-gradient(#5dc08b var(--value),rgba(255,255,255,.09) 0);box-shadow:0 0 0 3px rgba(93,192,139,.18)}
+.mini-progress-card.focus-goal{border-color:rgba(183,155,255,.22)}
+.mini-progress-card.focus-goal small{font-variant-numeric:tabular-nums}
+html[data-theme="light"] .mini-progress-ring.goal-low{background:conic-gradient(#8b6ed0 var(--value),#eee8f5 0)}
+html[data-theme="light"] .mini-progress-ring.goal-mid{background:conic-gradient(#d99a34 var(--value),#eee8f5 0)}
+html[data-theme="light"] .mini-progress-ring.goal-hit{background:conic-gradient(#2f9c6b var(--value),#eee8f5 0)}
+.chart-goal-line{stroke:#e5a84c;stroke-width:1.3;stroke-dasharray:5 4;opacity:.85;fill:none}
+.chart-goal-label{fill:#e5a84c;font-size:8px;font-family:inherit;opacity:.95}
+html[data-theme="light"] .chart-goal-line{stroke:#c9832a}
+html[data-theme="light"] .chart-goal-label{fill:#b3761f}
