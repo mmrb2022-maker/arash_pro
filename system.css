@@ -1060,3 +1060,23 @@ body .pwa-qr-card{text-align:center}body #updates button{min-height:44px}
 body .android-apk-link{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;min-height:48px;max-width:100%;text-align:center}
 body .android-download-card{border:1px solid var(--line)}
 body .android-download-card>p{line-height:1.9}body .android-download-card details{margin-top:12px}
+
+/* S — منابع درس‌محور و برنامهٔ روز در تقویم */
+body .resource-subject{margin:14px 0;padding:14px 10px;border:1px solid var(--line);border-radius:14px;min-width:0}
+body #calendar{--cal-complete:#58239b;--cal-partial:#aa8acb;--cal-neutral:#eee8f7;--cal-neutral-text:#4c356b}
+html[data-theme="dark"] body #calendar{--cal-neutral:#30263e;--cal-neutral-text:#e4daef;--cal-partial:#8665a6}
+body #calendar .daybtn[data-state]{background:var(--cal-neutral)!important;background-image:none!important;color:var(--cal-neutral-text)!important;min-width:0!important}
+body #calendar .daybtn[data-state="complete"]{background:var(--cal-complete)!important;color:#fff!important}
+body #calendar .daybtn[data-state="partial"]{background:var(--cal-partial)!important;color:#21102e!important}
+html[data-theme="dark"] body #calendar .daybtn[data-state="partial"]{color:#fff!important}
+body #calendar .daybtn[data-state].active{outline:2px solid currentColor;outline-offset:2px;border:1px solid var(--line)!important}
+body #calendar .daybtn::after{display:none!important}
+body #calendar .weekstrip .daybtn{flex-direction:column;gap:2px;flex:0 0 60px}
+body .calendar-legend{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 4px;font-size:11px}
+body .calendar-legend span::before{content:"";display:inline-block;width:12px;height:12px;border:1px solid var(--line);border-radius:4px;margin-inline-end:5px;background:var(--cal-neutral)}
+body .calendar-legend [data-state="partial"]::before{background:var(--cal-partial)}
+body .calendar-legend [data-state="complete"]::before{background:var(--cal-complete)}
+body #calendarDayProgram>h3{margin-top:18px!important}
+
+body #calendar .weekstrip{display:flex!important;overflow-x:auto!important;max-width:100%;padding:6px 3px 12px}
+body #calendar .weekstrip .daybtn{flex:0 0 66px!important;min-width:66px!important;white-space:nowrap}

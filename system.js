@@ -371,7 +371,8 @@
         });
         return out;
       },
-      validate: opts.validate || null
+      validate: opts.validate || null,
+      onMount: opts.onMount || null
     });
   }
 

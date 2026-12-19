@@ -371,6 +371,18 @@ async function toggleTheme() {
   await saveTheme(next);
  }
 
+const resourceOrder = rows => rows.slice().sort((a,b)=>(Number(a.createdAt)||0)-(Number(b.createdAt)||0));
+function fillSubjectResources(select,subject,resources,none='') {
+ const previous=select.value, matches=resourceOrder(resources).filter(r=>r.subject===subject.trim());
+ select.replaceChildren(new Option(!subject.trim()?'ابتدا درس را وارد کن':matches.length?'بدون منبع مرتبط':'منبعی برای این درس ثبت نشده',none));
+ for(const r of matches)select.add(new Option(r.name,r.id));
+ select.value=matches.some(r=>r.id===previous)?previous:none;
+ select.disabled=!subject.trim()||!matches.length;
+}
+async function refreshPlanResources(){fillSubjectResources($('pResource'),$('pSubject').value,await all('resources'));}
+$('pSubject').addEventListener('input',refreshPlanResources);
+$('pSubject').addEventListener('change',refreshPlanResources);
+
 async function addSlot() {
   let subject = $('pSubject').value.trim(),
    start = $('pStart').value,
@@ -465,11 +477,11 @@ async function addMistake() {
   await render();
  }
 
-async function record(slot, timing = null) {
+async function record(slot, timing = null, workDate = selectedDate) {
   slot = singleTask(slot);
-  if (slot.type === 'تست') { showPage('mistakes'); return; }
+  if (slot.type === 'تست') { selectedDate=workDate; showPage('mistakes'); return; }
   if (slot.type === 'مرور') return notify('نتیجهٔ مرور از طریق تست‌های تخصیص‌یافته ثبت می‌شود. تست‌هایی را که درست پاسخ دادی علامت بزن.');
-  const old = await get('records', slot.id + '_' + selectedDate);
+  const old = await get('records', slot.id + '_' + workDate);
   let allocs = await all('allocations');
   let totalPages = slot.isMakeup ? (old?.makeupCompletedPages || 0) : (old?.pages || 0) + (old?.carriedPages || 0),
    totalTests = slot.isMakeup ? (old?.makeupCompletedTests || 0) : (old?.tests || 0) + (old?.carriedTests || 0),
@@ -506,7 +518,7 @@ async function record(slot, timing = null) {
   }
   const binary = slot.type === 'کلاس' || slot.type === 'نهایی' || slot.type === 'برنامه شخصی',
    hasWork = (slot.pages || 0) > 0 || (slot.tests || 0) > 0,
-   assignedNow = slot.isMakeup ? allocs.filter(a => a.makeupSlotId === slot.id && a.date === selectedDate) : [],
+   assignedNow = slot.isMakeup ? allocs.filter(a => a.makeupSlotId === slot.id && a.date === workDate) : [],
    goalPages = slot.isMakeup ? assignedNow.reduce((n, a) => n + (a.pages || 0), 0) : (slot.pages || 0),
    goalTests = slot.isMakeup ? assignedNow.reduce((n, a) => n + (a.tests || 0), 0) : (slot.tests || 0),
    complete = binary ? checked : (!hasWork || (totalPages >= goalPages && totalTests >= goalTests)),
@@ -516,7 +528,7 @@ async function record(slot, timing = null) {
    newPages = totalPages,
    newTests = totalTests;
   if (slot.isMakeup) {
-   let assigned = allocs.filter(a => a.makeupSlotId === slot.id && a.date === selectedDate).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+   let assigned = allocs.filter(a => a.makeupSlotId === slot.id && a.date === workDate).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
    const assignedP = assigned.reduce((n, a) => n + (a.pages || 0), 0),
     assignedT = assigned.reduce((n, a) => n + (a.tests || 0), 0);
    if (totalPages > assignedP || totalTests > assignedT) return notify(`مقدار انجام‌شده نمی‌تواند از تخصیص واقعی بیشتر باشد؛ سقف ثبت: ${fa(assignedP)} صفحه و ${fa(assignedT)} تست.`);
@@ -535,10 +547,10 @@ async function record(slot, timing = null) {
    if (touched.length) await putMany('allocations', touched);
   } else if (!binary) {
    // بازمحاسبهٔ تخصیص عقب‌ماندگی این زنگ هنگام ویرایش، به‌جای تکثیر رکوردها
-   const stale = allocs.filter(a => a.makeupSlotId === slot.id && a.date === selectedDate).map(a => a.id);
+   const stale = allocs.filter(a => a.makeupSlotId === slot.id && a.date === workDate).map(a => a.id);
    if (stale.length) await delMany('allocations', stale);
-   allocs = allocs.filter(a => !(a.makeupSlotId === slot.id && a.date === selectedDate));
-   const prior = (await all('records')).filter(r => r.id !== slot.id + '_' + selectedDate && r.subject === slot.subject && !r.isMakeup && (r.date < selectedDate || (r.date === selectedDate && String(r.slotSnapshot?.start || '') < slot.start)) && r.type !== 'کلاس' && r.type !== 'نهایی' && r.type !== 'برنامه شخصی').sort((a, b) => a.date.localeCompare(b.date) || String(a.slotSnapshot?.start || '').localeCompare(String(b.slotSnapshot?.start || '')));
+   allocs = allocs.filter(a => !(a.makeupSlotId === slot.id && a.date === workDate));
+   const prior = (await all('records')).filter(r => r.id !== slot.id + '_' + workDate && r.subject === slot.subject && !r.isMakeup && (r.date < workDate || (r.date === workDate && String(r.slotSnapshot?.start || '') < slot.start)) && r.type !== 'کلاس' && r.type !== 'نهایی' && r.type !== 'برنامه شخصی').sort((a, b) => a.date.localeCompare(b.date) || String(a.slotSnapshot?.start || '').localeCompare(String(b.slotSnapshot?.start || '')));
    let leftP = totalPages,
     leftT = totalTests;
    for (const source of prior) {
@@ -546,7 +558,7 @@ async function record(slot, timing = null) {
     const rel = allocs.filter(a => a.sourceRecordId === source.id),
      doneP = rel.reduce((n, a) => n + (a.completedPages || 0), 0),
      doneT = rel.reduce((n, a) => n + (a.completedTests || 0), 0),
-     reserved = rel.filter(a => a.date >= selectedDate),
+     reserved = rel.filter(a => a.date >= workDate),
      reservedP = reserved.reduce((n, a) => n + Math.max(0, (a.pages || 0) - (a.completedPages || 0)), 0),
      reservedT = reserved.reduce((n, a) => n + Math.max(0, (a.tests || 0) - (a.completedTests || 0)), 0),
      debtP = Math.max(0, (source.plannedPages ?? source.slotSnapshot?.pages ?? 0) - (source.pages || 0) - doneP - reservedP),
@@ -558,7 +570,7 @@ async function record(slot, timing = null) {
       id: uid(),
       sourceRecordId: source.id,
       makeupSlotId: slot.id,
-      date: selectedDate,
+      date: workDate,
       subject: slot.subject,
       sourceDate: source.date,
       pages: takeP,
@@ -581,8 +593,8 @@ async function record(slot, timing = null) {
   }
   const resource = slot.resourceId ? await get('resources', slot.resourceId) : null;
   const rec = {
-   id: slot.id + '_' + selectedDate,
-   date: selectedDate,
+   id: slot.id + '_' + workDate,
+   date: workDate,
    slotId: slot.id,
    subject: slot.subject,
    resourceId: slot.resourceId || null,
@@ -666,17 +678,17 @@ function chooseCorrectTests(start, end, initialCorrect = []) {
   });
  }
 
-async function submitTestSession(slot) {
+async function submitTestSession(slot, workDate = selectedDate) {
   if(slot)slot=singleTask(slot);
   if (!slot || slot.type !== 'تست') return;
   if (!(slot.tests > 0)) return notify('برای این زنگ تعداد تست برنامه‌ریزی نشده است.');
   if(slot.isMakeup) {
-   const aa=(await all('allocations')).filter(a=>a.makeupSlotId===slot.id&&a.date===selectedDate);
+   const aa=(await all('allocations')).filter(a=>a.makeupSlotId===slot.id&&a.date===workDate);
    const assigned=aa.reduce((n,a)=>n+(a.tests||0),0);
    if(!assigned)return notify('ابتدا تکلیف عقب‌مانده را به این زنگ تخصیص بده.');
    slot={...slot,tests:assigned};
   }
-  const runId = slot.id + '_' + selectedDate;
+  const runId = slot.id + '_' + workDate;
   const prior = await get('testRuns', runId);
   if (prior) return notify('نتیجهٔ تست‌های این زنگ قبلاً ثبت شده است. برای جلوگیری از دوباره‌شماری، ثبت مجدد مسدود شد.', 'warn');
   /* P3-3: یک شیت به‌جای زنجیرهٔ «شمارهٔ تست» + «نام فصل» (همان الگوی ویرایش زنگ) */
@@ -717,10 +729,10 @@ async function submitTestSession(slot) {
      at: stamp,
      kind: 'test-slot-error',
      sourceSlotId: slot.id,
-     sourceDate: selectedDate
+     sourceDate: workDate
     };
     if (m) {
-     const duplicate = (m.history || []).some(h => h.kind === 'test-slot-error' && h.sourceSlotId === slot.id && h.sourceDate === selectedDate);
+     const duplicate = (m.history || []).some(h => h.kind === 'test-slot-error' && h.sourceSlotId === slot.id && h.sourceDate === workDate);
      if (!duplicate) {
       m.errors = (m.errors || 1) + 1;
       m.history = [...(m.history || []), event];
@@ -728,7 +740,7 @@ async function submitTestSession(slot) {
      m.status = 'open';
      m.correctAt = null;
      m.sourceSlotId = slot.id;
-     m.sourceDate = selectedDate;
+     m.sourceDate = workDate;
      m.updatedAt = stamp;
      await put('mistakes', m);
     } else {
@@ -740,7 +752,7 @@ async function submitTestSession(slot) {
       status: 'open',
       errors: 1,
       sourceSlotId: slot.id,
-      sourceDate: selectedDate,
+      sourceDate: workDate,
       history: [event],
       createdAt: stamp,
       updatedAt: stamp
@@ -752,7 +764,7 @@ async function submitTestSession(slot) {
   await put('testRuns', {
    id: runId,
    slotId: slot.id,
-   date: selectedDate,
+   date: workDate,
    subject: slot.subject,
    chapter,
    start,
@@ -766,7 +778,7 @@ async function submitTestSession(slot) {
   await put('records', {
    ...(old || {}),
    id: runId,
-   date: selectedDate,
+   date: workDate,
    slotId: slot.id,
    subject: slot.subject,
    resourceId: resourceRef,
@@ -791,7 +803,7 @@ async function submitTestSession(slot) {
    updatedAt: stamp
   });
   if(slot.isMakeup) {
-   const aa=(await all('allocations')).filter(a=>a.makeupSlotId===slot.id&&a.date===selectedDate).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+   const aa=(await all('allocations')).filter(a=>a.makeupSlotId===slot.id&&a.date===workDate).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
    let left=solved;
    for(const a of aa){a.completedTests=Math.min(a.tests||0,left);left-=a.completedTests;}
    if(aa.length)await putMany('allocations',aa);
@@ -805,8 +817,8 @@ function currentMistakeStatus(m) {
   return mistakeStateAt(m, Infinity).status;
  }
 
-async function editTestSession(slot) {
-  const runId = slot.id + '_' + selectedDate;
+async function editTestSession(slot, workDate = selectedDate) {
+  const runId = slot.id + '_' + workDate;
   const run = await get('testRuns', runId);
   if (!run) return notify('برای این زنگ نتیجه‌ای ثبت نشده است.');
   const chosen = await chooseCorrectTests(run.start, run.end, run.correct || []);
@@ -825,7 +837,7 @@ async function editTestSession(slot) {
      at: stamp,
      kind: 'test-slot-error',
      sourceSlotId: slot.id,
-     sourceDate: selectedDate
+     sourceDate: workDate
     };
     m = {
      id: uid(),
@@ -835,7 +847,7 @@ async function editTestSession(slot) {
      status: 'open',
      errors: 1,
      sourceSlotId: slot.id,
-     sourceDate: selectedDate,
+     sourceDate: workDate,
      history: [event],
      createdAt: stamp,
      updatedAt: stamp
@@ -846,13 +858,13 @@ async function editTestSession(slot) {
    }
    if (!m) continue;
    m.history = m.history || [];
-   const lastForRun = m.history.filter(h => h.sourceSlotId === slot.id && h.sourceDate === selectedDate && ['test-slot-error', 'test-slot-corrected'].includes(h.kind)).sort((a, b) => (a.at || 0) - (b.at || 0)).at(-1);
+   const lastForRun = m.history.filter(h => h.sourceSlotId === slot.id && h.sourceDate === workDate && ['test-slot-error', 'test-slot-corrected'].includes(h.kind)).sort((a, b) => (a.at || 0) - (b.at || 0)).at(-1);
    if (oldWrong.has(n) && !nextWrong.has(n)) {
     if (lastForRun?.kind !== 'test-slot-corrected') m.history.push({
      at: stamp,
      kind: 'test-slot-corrected',
      sourceSlotId: slot.id,
-     sourceDate: selectedDate
+     sourceDate: workDate
     });
    } else if (!oldWrong.has(n) && nextWrong.has(n)) {
     if (lastForRun?.kind !== 'test-slot-error') {
@@ -860,7 +872,7 @@ async function editTestSession(slot) {
       at: stamp,
       kind: 'test-slot-error',
       sourceSlotId: slot.id,
-      sourceDate: selectedDate
+      sourceDate: workDate
      });
      m.errors = (m.errors || 1) + 1;
     }
@@ -885,16 +897,16 @@ async function editTestSession(slot) {
   await render();
  }
 
-async function reviewAction(m, correct, slotId) {
+async function reviewAction(m, correct, slotId, workDate = selectedDate) {
   if (!slotId) return notify('نتیجه فقط از داخل زنگ مرور قابل ثبت است.');
   const history = m.history || [],
-   already = history.some(h => h.reviewSlotId === slotId && h.reviewDate === selectedDate && h.kind === 'review-correct');
+   already = history.some(h => h.reviewSlotId === slotId && h.reviewDate === workDate && h.kind === 'review-correct');
   if (already) return notify('نتیجهٔ این تست قبلاً در همین زنگ مرور ثبت شده است.');
   const event = {
    at: Date.now(),
    kind: correct ? 'review-correct' : 'review-wrong',
    reviewSlotId: slotId,
-   reviewDate: selectedDate
+   reviewDate: workDate
   };
   m.history = [...history, event];
   if (correct) {
@@ -1134,10 +1146,7 @@ async function renderNow() {
    previous = source.value;
   source.innerHTML = '<option value="">انتخاب نشده</option>' + slots.filter(s => s.type === 'تست').map(s => `<option value="${attr(s.id)}">${days[s.day]} · ${esc(s.subject)} · ${esc(s.start)}</option>`).join('');
   if (previous && slots.some(s => s.id === previous && s.type === 'تست')) source.value = previous;
-  let pr = $('pResource'),
-   prv = pr.value;
-  pr.innerHTML = '<option value="">بدون منبع مرتبط</option>' + resources.map(r => `<option value="${attr(r.id)}">${esc(r.subject)} · ${esc(r.name)}</option>`).join('');
-  if (prv && resources.some(r => r.id === prv)) pr.value = prv;
+  fillSubjectResources($('pResource'),$('pSubject').value,resources);
   $('statSlots').textContent = fa(todaySlots.length);
   $('statDone').textContent = fa(todaySlots.filter(s => s.type === 'مرور' ? false : recMap.get(s.id)?.status === 'done').length);
   const dayPages = records.filter(r => r.date === selectedDate).reduce((a, r) => a + (r.pages || 0) + (r.carriedPages || 0), 0),
@@ -1153,13 +1162,14 @@ async function renderNow() {
   renderWeeklyList(slots);
   let allocations = await all('allocations');
   renderDashboardProgress(resources, records, allocations, todaySlots);
-  $('resourceList').innerHTML = resources.length ? resources.map(r => {
+  const orderedResources=resourceOrder(resources), resourceSubjects=[...new Set(orderedResources.map(r=>r.subject))];
+  $('resourceList').innerHTML = resources.length ? resourceSubjects.map(subject=>`<section class="resource-subject"><h3>${esc(subject)}</h3><div class="resource-subject-list">` + orderedResources.filter(r=>r.subject===subject).map(r => {
    let tot = resourceProgressTotals(r, records, allocations),
     p = tot.pages,
     t = tot.tests,
     pct = Math.min(100, Math.round(((r.pages ? p / r.pages : 0) + (r.tests ? t / r.tests : 0)) / ((r.pages ? 1 : 0) + (r.tests ? 1 : 0) || 1) * 100));
    return `<div class="item"><div class="item-top"><b>${esc(r.name)}</b><span class="pill">${esc(r.subject)}</span></div><div class="progress"><span style="width:${pct}%"></span></div><div class="muted">صفحه ${fa(Math.min(p,r.pages))}/${fa(r.pages)} · تست ${fa(Math.min(t,r.tests))}/${fa(r.tests)} · ${faPct(pct)}</div><div class="actions"><button class="btn alt sm" data-edit-resource="${attr(r.id)}">ویرایش</button><button class="btn red sm" data-del-resource="${attr(r.id)}">حذف</button></div></div>`
-  }).join('') : '<div class="empty">هنوز منبعی ثبت نشده است.</div>';
+  }).join('')+'</div></section>').join('') : '<div class="empty">هنوز منبعی ثبت نشده است.</div>';
   $('mistakeList').innerHTML = mistakes.length ? mistakes.sort((a, b) => b.createdAt - a.createdAt).map(m => `<div class="item"><div class="item-top"><b>${esc(m.subject)} · تست ${fa(m.number)}</b><span class="pill ${m.status==='correct'?'ok':'warn'}">${m.status==='correct'?'✓ اصلاح‌شده':'باز'}</span></div><div class="muted">${esc(m.chapter)} · تعداد خطا: ${fa(m.errors||1)}${(m.errors||1)>1?' · ×'+fa(m.errors||1):''} · ${m.sourceSlotId?'متصل به زنگ تست':'بدون اتصال به زنگ'}</div><details><summary>تاریخچهٔ اشتباه و مرور</summary>${(m.history||[]).map(h=>`<div class="muted">${new Date(h.at).toLocaleString('fa-IR')} · ${h.kind==='review-correct'?'درست':h.kind==='review-wrong'?'دوباره غلط':h.kind==='test-slot-corrected'?'اصلاح نتیجهٔ تست':'ثبت خطا'}</div>`).join('')}</details></div>`).join('') : '<div class="empty">هنوز تست اشتباهی ثبت نشده است.</div>';
   $('testSessionEntry').innerHTML = `<label>تاریخ ثبت نتیجه</label><input type="date" id="testEntryDate" value="${selectedDate}">` + todaySlots.filter(s=>s.type==='تست').map(s=>`<div class="item"><b>${esc(s.subject)} · ${esc(s.start)}</b><button class="btn alt sm" ${testRuns.some(r=>r.id===s.id+'_'+selectedDate)?'data-test-edit':'data-test-submit'}="${attr(s.id)}">${testRuns.some(r=>r.id===s.id+'_'+selectedDate)?'ویرایش نتیجه':'ثبت تعداد حل‌شده و تست‌های غلط'}</button></div>`).join('');
   $('testEntryDate').onchange = async e => { if(validISODate(e.target.value)){selectedDate=e.target.value; await render();} };
@@ -1398,11 +1408,11 @@ async function suggestCapacity(slotId, sugRaw) {
 function singleTask(s) {
  return {...s, pages: s.type==='مطالعه'?s.pages||0:0, tests:['تست','مرور'].includes(s.type)?s.tests||0:0};
 }
-function reviewAssignment(target,mistakes,daySlots) {
+function reviewAssignment(target,mistakes,daySlots,workDate = selectedDate) {
  const used=new Set();
  for(const bell of daySlots.filter(x=>x.type==='مرور'&&x.subject===target.subject).sort((a,b)=>a.start.localeCompare(b.start))) {
-  const cutoff=new Date(selectedDate+'T'+bell.start+':00').getTime();
-  const own = m=>(m.history||[]).some(h=>h.reviewSlotId===bell.id&&h.reviewDate===selectedDate);
+  const cutoff=new Date(workDate+'T'+bell.start+':00').getTime();
+  const own = m=>(m.history||[]).some(h=>h.reviewSlotId===bell.id&&h.reviewDate===workDate);
   const candidates=mistakes.filter(m=>m.subject===bell.subject&&!used.has(m.id)&&(own(m)||((m.createdAt||0)<=cutoff&&mistakeStateAt(m,cutoff).status!=='correct'))).sort((a,b)=>Number(own(b))-Number(own(a))||(a.createdAt||0)-(b.createdAt||0));
   const assigned=candidates.slice(0,Math.max(0,Number(bell.tests)||0));
   assigned.forEach(m=>used.add(m.id));
@@ -1410,7 +1420,7 @@ function reviewAssignment(target,mistakes,daySlots) {
  }
  return [];
 }
-function slotHTML(s, r, mistakes, daySlots = [], testRuns = []) {
+function slotHTML(s, r, mistakes, daySlots = [], testRuns = [], workDate = selectedDate) {
   s = singleTask(s);
   let done = r?.status === 'done',
    partial = r?.status === 'partial',
@@ -1419,10 +1429,10 @@ function slotHTML(s, r, mistakes, daySlots = [], testRuns = []) {
    assigned = [],
    attempted = [];
   if (s.type === 'مرور') {
-   assigned = reviewAssignment(s,mistakes,daySlots);
-   attempted = assigned.filter(m => (m.history || []).some(h => h.reviewSlotId === s.id && h.reviewDate === selectedDate && ['review-correct', 'review-wrong'].includes(h.kind)));
+   assigned = reviewAssignment(s,mistakes,daySlots,workDate);
+   attempted = assigned.filter(m => (m.history || []).some(h => h.reviewSlotId === s.id && h.reviewDate === workDate && ['review-correct', 'review-wrong'].includes(h.kind)));
    task = assigned.filter(m => mistakeStateAt(m).status !== 'correct');
-   let allCorrect = assigned.length > 0 && assigned.every(m => (m.history || []).some(h => h.reviewSlotId === s.id && h.reviewDate === selectedDate && h.kind === 'review-correct'));
+   let allCorrect = assigned.length > 0 && assigned.every(m => (m.history || []).some(h => h.reviewSlotId === s.id && h.reviewDate === workDate && h.kind === 'review-correct'));
    done = allCorrect;
    partial = attempted.length > 0 && !done;
   }
@@ -1433,15 +1443,15 @@ function slotHTML(s, r, mistakes, daySlots = [], testRuns = []) {
   if (needsCapacity(s) && hasCapacity(s)) {
    const capP = Number(s.pages) || 0,
     capT = Number(s.tests) || 0,
-    doneP = Math.min(capP, Number(r?.pages || 0) + Number(r?.carriedPages || 0)),
-    doneT = Math.min(capT, Number(r?.tests || 0) + Number(r?.carriedTests || 0)),
+    doneP = Math.min(capP, s.isMakeup ? Number(r?.makeupCompletedPages || 0) : Number(r?.pages || 0) + Number(r?.carriedPages || 0)),
+    doneT = Math.min(capT, s.isMakeup ? Number(r?.makeupCompletedTests || 0) : Number(r?.tests || 0) + Number(r?.carriedTests || 0)),
     pctP = capP ? Math.round(doneP / capP * 100) : (capT ? Math.round(doneT / capT * 100) : 0),
     label = capP
      ? `${fa(doneP)} از ${fa(capP)} صفحه · ${faPct(pctP, 0)}`
      : `${fa(doneT)} از ${fa(capT)} تست · ${faPct(pctP, 0)}`;
    capBar = `<div class="progress slot-progress"><span style="width:${Math.max(0, Math.min(100, pctP))}%"></span></div><div class="muted slot-progress-note">${label}</div>`;
   }
-  return `<div class="item ${cls}"><div class="item-top"><b>${esc(s.subject)} · ${esc((s.isMakeup?'جبرانی / ':'')+activityLabel(s.type))}</b><span class="pill" dir="ltr">${esc(s.start)}–${esc(s.end)}</span></div>${focusMsOf(r)?`<div class="muted timer-line">◷ ${fa(Math.round(focusMsOf(r)/60000))} دقیقهٔ مفید${r.pagesPerHour ? ` · سرعت ${fa(r.pagesPerHour)} صفحه در ساعت` : ' · صفحه‌ای ثبت نشده'}</div>`:''}${capacityLineHTML(s)}${capBar}${r?`<div class="muted">عملکرد: ${s.isMakeup?`${fa(r.makeupCompletedPages||0)} صفحه از تخصیص جبرانی · ${fa(r.makeupCompletedTests||0)} تست از تخصیص جبرانی`:`${fa(r.pages)} صفحه + ${fa(r.carriedPages||0)} مانده قدیمی · ${fa(r.tests)} تست + ${fa(r.carriedTests||0)} مانده قدیمی`} · ${r.checked?'تکمیل‌شده':''}</div>`:''}<div class="actions">${s.type!=='مرور'?`<button class="btn sm" data-record="${attr(s.id)}">ثبت / ویرایش عملکرد</button>`:''}${s.type!=='مرور'?`<button class="btn alt sm" data-timer-start="${attr(s.id)}">${timerIsFor(s.id)?'در حال تمرکز…':'شروع تمرکز'}</button>`:''}${s.type==='تست'?`<button class="btn alt sm" data-goto="mistakes">نتیجه در تست‌های اشتباه</button>`:''}${s.isMakeup?`<button class="btn alt sm" data-assign="${attr(s.id)}">تخصیص تکلیف قدیمی</button>`:''}</div>${s.type==='مرور'?`<details open><summary>تکلیف مرور · ${fa(task.length)} تست باقی‌مانده از ${fa(assigned.length)} تست این زنگ</summary>${task.length?task.map(m=>`<div class="item"><b>تست ${fa(m.number)}</b> · ${esc(m.chapter)} <span class="muted">خطا ${fa(mistakeStateAt(m).errors)} بار${mistakeStateAt(m).errors>1?' · ×'+fa(mistakeStateAt(m).errors):''}</span><div class="actions"><button class="btn sm" data-correct="${attr(m.id)}" data-review-slot="${attr(s.id)}">درست زدم</button><button class="btn alt sm" data-wrong="${attr(m.id)}" data-review-slot="${attr(s.id)}">اشتباه شد</button></div></div>`).join(''):assigned.length?'<div class="muted">تکالیف ثبت‌شده یا حل‌نشده، در زنگ مرور بعدی در اولویت می‌مانند.</div>':'<div class="muted">برای این زنگ اشتباهی در صف نیست.</div>'}</details>`:''}</div>`
+  return `<div class="item ${cls}"><div class="item-top"><b>${esc(s.subject)} · ${esc((s.isMakeup?'جبرانی / ':'')+activityLabel(s.type))}</b><span class="pill" dir="ltr">${esc(s.start)}–${esc(s.end)}</span></div>${focusMsOf(r)?`<div class="muted timer-line">◷ ${fa(Math.round(focusMsOf(r)/60000))} دقیقهٔ مفید${r.pagesPerHour ? ` · سرعت ${fa(r.pagesPerHour)} صفحه در ساعت` : ' · صفحه‌ای ثبت نشده'}</div>`:''}${capacityLineHTML(s)}${capBar}${r?`<div class="muted">عملکرد: ${s.isMakeup?`${fa(r.makeupCompletedPages||0)} صفحه از تخصیص جبرانی · ${fa(r.makeupCompletedTests||0)} تست از تخصیص جبرانی`:`${fa(r.pages)} صفحه + ${fa(r.carriedPages||0)} مانده قدیمی · ${fa(r.tests)} تست + ${fa(r.carriedTests||0)} مانده قدیمی`} · ${r.checked?'تکمیل‌شده':''}</div>`:''}<div class="actions">${s.type!=='مرور'?`<button class="btn sm" data-record="${attr(s.id)}">ثبت / ویرایش عملکرد</button>`:''}${s.type!=='مرور'?`<button class="btn alt sm" data-timer-start="${attr(s.id)}">${timerIsFor(s.id,workDate)?'در حال تمرکز…':'شروع تمرکز'}</button>`:''}${s.type==='تست'?`<button class="btn alt sm" data-goto="mistakes">نتیجه در تست‌های اشتباه</button>`:''}${s.isMakeup?`<button class="btn alt sm" data-assign="${attr(s.id)}">تخصیص تکلیف قدیمی</button>`:''}</div>${s.type==='مرور'?`<details open><summary>تکلیف مرور · ${fa(task.length)} تست باقی‌مانده از ${fa(assigned.length)} تست این زنگ</summary>${task.length?task.map(m=>`<div class="item"><b>تست ${fa(m.number)}</b> · ${esc(m.chapter)} <span class="muted">خطا ${fa(mistakeStateAt(m).errors)} بار${mistakeStateAt(m).errors>1?' · ×'+fa(mistakeStateAt(m).errors):''}</span><div class="actions"><button class="btn sm" data-correct="${attr(m.id)}" data-review-slot="${attr(s.id)}">درست زدم</button><button class="btn alt sm" data-wrong="${attr(m.id)}" data-review-slot="${attr(s.id)}">اشتباه شد</button></div></div>`).join(''):assigned.length?'<div class="muted">تکالیف ثبت‌شده یا حل‌نشده، در زنگ مرور بعدی در اولویت می‌مانند.</div>':'<div class="muted">برای این زنگ اشتباهی در صف نیست.</div>'}</details>`:''}</div>`
  }
 
 async function renderBacklog(slots, records) {
@@ -1553,10 +1563,10 @@ async function addMakeup() {
   notify('زنگ جبرانی از تنظیمات مستقل ساخته شد.', 'success');
  }
 
-async function assignMakeup(slotId) {
+async function assignMakeup(slotId, workDate = selectedDate) {
   let slot = await get('slots', slotId);
   if (!slot || !slot.isMakeup) return;
-  let targetDate = selectedDate;
+  let targetDate = workDate;
   if (dayIndex(targetDate) !== slot.day || targetDate < localDate()) {
    let d = new Date(localDate() + 'T12:00:00');
    while (dayIndex(localDate(d)) !== slot.day) d.setDate(d.getDate() + 1);
@@ -1711,8 +1721,30 @@ async function saveSettings() {
   notify(`تنظیمات ذخیره شد؛ هدف روزانه ${fa(focusGoal)} دقیقهٔ مفید.`);
  }
 
+function calendarSlots(slots,records,date){
+ const byId=new Map(records.filter(r=>r.date===date).map(r=>[r.slotId,r]));
+ return slotsForDate(slots,records,date).map(s=>{
+  const r=byId.get(s.id);return r?.slotSnapshot?{...s,...r.slotSnapshot,id:s.id,subject:r.subject||r.slotSnapshot.subject||s.subject,type:r.type||s.type,pages:r.plannedPages??r.slotSnapshot.pages??s.pages,tests:r.plannedTests??r.slotSnapshot.tests??s.tests}:s;
+ });
+}
+function calendarState(date,planned,records,mistakes){
+ if(date>=localDate()||!planned.length)return 'neutral';
+ const byId=new Map(records.filter(r=>r.date===date).map(r=>[r.slotId,r]));
+ const done=planned.every(s=>{
+  if(s.type!=='مرور')return byId.get(s.id)?.status==='done';
+  const tasks=reviewAssignment(s,mistakes,planned,date);
+  return tasks.every(m=>(m.history||[]).some(h=>h.reviewSlotId===s.id&&h.reviewDate===date&&h.kind==='review-correct'));
+ });
+ return done?'complete':'partial';
+}
+async function calendarActionSlot(id,date){
+ const [slots,records]=await Promise.all([all('slots'),all('records')]);
+ return calendarSlots(slots,records,date).find(s=>s.id===id);
+}
+let calendarRenderId=0;
 async function renderCalendar() {
-  let [records, slots] = await Promise.all([all('records'), all('slots')]),
+  const requestId=++calendarRenderId;
+  let [records, slots, mistakes, testRuns] = await Promise.all(['records','slots','mistakes','testRuns'].map(all)),
    today = localDate(),
    range = range90(),
    cells = [],
@@ -1746,17 +1778,12 @@ async function renderCalendar() {
    const dt = cell.iso,
     inRange = dt >= range.start && dt <= range.end,
     dayRecords = records.filter(r => r.date === dt),
-    planned = slotsForDate(slots, records, dt),
-    bySlot = new Map(dayRecords.map(r => [r.slotId, r])),
-    past = dt < today,
-    finalMissed = past && planned.some(s => s.type === 'نهایی' && bySlot.get(s.id)?.status !== 'done'),
-    recent = dt >= localDate(new Date(Date.now() - 7 * 86400000)),
-    bad = past && recent && planned.length > 0 && planned.some(s => bySlot.get(s.id)?.status !== 'done'),
-    good = past && planned.length > 0 && planned.every(s => bySlot.get(s.id)?.status === 'done'),
-    bg = finalMissed ? '#e0485f' : bad ? '#e0a13a' : good ? '#2fae7a' : '#8d8f9c',
+    planned = calendarSlots(slots, records, dt),
+    state = calendarState(dt,planned,records,mistakes),
     isToday = dt === today;
-   html += `<button class="daybtn ${dt === selectedCalendarDate ? 'active' : ''} ${isToday ? 'today' : ''}" data-date="${dt}" title="${esc(dateLabel(dt))}" ${(inRange || dayRecords.length) ? '' : 'disabled'} style="min-width:0;opacity:${(inRange || dayRecords.length)?1:.35};--daybg:${bg};border:${dt === selectedCalendarDate ? '2px solid #b79bff' : '1px solid transparent'}">${faNum(cell.num)}</button>`
+   html += `<button class="daybtn ${dt === selectedCalendarDate ? 'active' : ''} ${isToday ? 'today' : ''}" data-date="${dt}" data-state="${state}" aria-pressed="${dt===selectedCalendarDate}" title="${esc(dateLabel(dt))} · ${state==='complete'?'برنامه کامل انجام شده':state==='partial'?'برنامه کامل انجام نشده':'آینده یا بدون برنامه'}" ${(inRange || dayRecords.length) ? '' : 'disabled'} style="min-width:0;opacity:${(inRange || dayRecords.length)?1:.35};border:${dt === selectedCalendarDate ? '2px solid #b79bff' : '1px solid transparent'}">${faNum(cell.num)}</button>`
   }
+  if(requestId!==calendarRenderId)return;
   $('monthGrid').innerHTML = html;
   $('calendarWeekStrip').innerHTML = days.map((d, i) => {
    let dt = new Date(selectedCalendarDate + 'T12:00:00');
@@ -1765,11 +1792,16 @@ async function renderCalendar() {
     rg = range90(),
     ok = (ds >= rg.start && ds <= rg.end) || records.some(r => r.date === ds),
     num = calSystem === 'gregorian' ? dt.getDate() : isoJalali(ds).jd;
-   return `<button class="daybtn ${ds===selectedCalendarDate?'active':''}" data-date="${ds}" title="${esc(dateLabel(ds))}" ${ok?'':'disabled'}>${d}<small>${faNum(num)}</small></button>`
-  }).join('')
+   return `<button class="daybtn ${ds===selectedCalendarDate?'active':''}" data-date="${ds}" data-state="${calendarState(ds,calendarSlots(slots,records,ds),records,mistakes)}" aria-pressed="${ds===selectedCalendarDate}" title="${esc(dateLabel(ds))}" ${ok?'':'disabled'}>${d}<small>${faNum(num)}</small></button>`
+  }).join('');
+  const date=selectedCalendarDate,planned=calendarSlots(slots,records,date),map=new Map(records.filter(r=>r.date===date).map(r=>[r.slotId,r]));
+  $('calendarDayProgram').dataset.date=date;
+  $('calendarDayTitle').textContent=dateLabel(date);
+  const main=planned.filter(s=>!s.isMakeup),makeups=planned.filter(s=>s.isMakeup);
+  $('calendarMainSlots').innerHTML=main.length?main.map(s=>slotHTML(s,map.get(s.id),mistakes,planned,testRuns,date)).join(''):'<div class="empty">برای این روز زنگ اصلی ثبت نشده است.</div>';
+  $('calendarMakeupSlots').innerHTML=makeups.length?makeups.map(s=>slotHTML(s,map.get(s.id),mistakes,planned,testRuns,date)).join(''):'<div class="empty">برای این روز زنگ جبرانی ثبت نشده است.</div>';
+  if(window.ARASH_SYS)window.ARASH_SYS.enhance();
  }
-
-
 
 function range90() {
   let candidate = $('sStartDate')?.value,
@@ -2053,10 +2085,15 @@ async function editSlot(id) {
    { name: 'tests', label: 'تست‌های برنامه‌ریزی‌شده', type: 'number', value: s.tests || 0, min: 0 },
    {
     name: 'resourceId', label: 'منبع یا مبحث مرتبط', type: 'select', value: s.resourceId || NONE,
-    options: [{ value: NONE, label: 'بدون منبع مرتبط' }].concat(resources.map(r => ({ value: r.id, label: `${r.subject} · ${r.name}` })))
+    options: [{ value: NONE, label: 'بدون منبع مرتبط' }].concat(resourceOrder(resources).filter(r=>r.subject===s.subject).map(r => ({ value: r.id, label: `${r.subject} · ${r.name}` })))
    }
   ], {
    title: 'ویرایش زنگ',
+   onMount: dlg=>{
+    const subject=dlg.querySelector('[name="subject"]'),select=dlg.querySelector('[name="resourceId"]');
+    const refresh=()=>fillSubjectResources(select,subject.value,resources,NONE);
+    subject.addEventListener('input',refresh);subject.addEventListener('change',refresh);refresh();
+   },
    message: `${days[s.day]} · \u2066${s.start}–${s.end}\u2069`,
    confirm: 'ذخیرهٔ تغییرات',
    validate: (v) => {
@@ -2247,9 +2284,9 @@ $('makeReport').onclick = buildReport;
 $('reportDate').addEventListener('change', () => { buildReport() });
 document.addEventListener('click', (e) => {
  const d = e.target.closest('[data-report-day]');
- if (d) { selectedCalendarDate = d.dataset.reportDay; selectedDate = d.dataset.reportDay; showPage('dashboard'); return }
+ if (d) { selectedCalendarDate = d.dataset.reportDay; monthCursor=new Date(selectedCalendarDate+'T12:00:00'); showPage('calendar'); return }
  const g = e.target.closest('[data-goto]');
- if (g) { showPage(g.dataset.goto); }
+ if (g) { if(g.dataset.goto==='mistakes'&&g.closest('#calendarDayProgram'))selectedDate=selectedCalendarDate; showPage(g.dataset.goto); }
 });
 
 $('printReport').onclick = () => window.print();
@@ -2289,6 +2326,7 @@ $('wipeBtn').onclick = async () => {
 document.addEventListener('click', async e => {
   let b = e.target.closest('button');
   if (!b) return;
+  const actionDate=b.closest('#calendarDayProgram')?.dataset.date||selectedDate;
   if (b.dataset.settingsPage) {
    showPage(b.dataset.settingsPage);
    return;
@@ -2315,29 +2353,28 @@ document.addEventListener('click', async e => {
    return;
   }
   if (b.dataset.timerStart) {
-   await startTimer(b.dataset.timerStart);
+   await startTimer(b.dataset.timerStart,actionDate);
    return;
   }
   if (b.dataset.record) {
-   let s = await get('slots', b.dataset.record);
-   if (s) await record(s)
+   let s = await calendarActionSlot(b.dataset.record,actionDate);
+   if (s) await record(s,null,actionDate)
   }
   if (b.dataset.testSubmit) {
-   let s = await get('slots', b.dataset.testSubmit);
-   if (s) await submitTestSession(s)
+   let s = await calendarActionSlot(b.dataset.testSubmit,actionDate);
+   if (s) await submitTestSession(s,actionDate)
   }
   if (b.dataset.testEdit) {
-   let s = await get('slots', b.dataset.testEdit);
-   if (s) await editTestSession(s)
+   let s = await calendarActionSlot(b.dataset.testEdit,actionDate);
+   if (s) await editTestSession(s,actionDate)
   }
-  if (b.dataset.assign) await assignMakeup(b.dataset.assign);
+  if (b.dataset.assign) await assignMakeup(b.dataset.assign,actionDate);
   if (b.dataset.correct || b.dataset.wrong) {
    let m = await get('mistakes', b.dataset.correct || b.dataset.wrong);
-   if (m) await reviewAction(m, !!b.dataset.correct, b.dataset.reviewSlot || null)
+   if (m) await reviewAction(m, !!b.dataset.correct, b.dataset.reviewSlot || null,actionDate)
   }
   if (b.dataset.date) {
    selectedCalendarDate = b.dataset.date;
-   selectedDate = b.dataset.date;
    await renderCalendar();
   }
  });
@@ -2364,8 +2401,8 @@ function writeTimer(t) {
   else safeStorage.removeItem(TIMER_KEY);
   timerState = t;
 }
-function timerIsFor(slotId) {
-  return !!timerState && timerState.slotId === slotId;
+function timerIsFor(slotId, workDate = selectedDate) {
+  return !!timerState && timerState.slotId === slotId && timerState.date === workDate;
 }
 function timerElapsedMs(t = timerState) {
   if (!t) return 0;
@@ -2417,16 +2454,16 @@ function startTicking() {
   }, 1000);
 }
 
-async function startTimer(slotId) {
-  if (timerState && timerState.slotId !== slotId)
+async function startTimer(slotId, workDate = selectedDate) {
+  if (timerState && (timerState.slotId !== slotId || timerState.date !== workDate))
     return notify('یک تایمر دیگر در حال اجراست. اول آن را تمام کن.');
   if (timerState && timerState.slotId === slotId) return focusBar().scrollIntoView({ block: 'nearest' });
-  const slot = await get('slots', slotId);
+  const slot = await calendarActionSlot(slotId,workDate);
   if (!slot) return notify('این زنگ پیدا نشد.');
   if (slot.type === 'مرور') return notify('برای زنگ مرور، تایمر معنا ندارد؛ نتیجه از طریق تست‌ها ثبت می‌شود.');
   writeTimer({
     slotId,
-    date: selectedDate,
+    date: workDate,
     subject: slot.subject,
     startedAt: Date.now(),
     pausedMs: 0,
@@ -2470,20 +2507,20 @@ async function stopTimer() {
     pauses: timerState.pauses || []
   };
   const slotId = timerState.slotId;
+  const timerDate = timerState.date;
   if (effectiveMs < 60 * 1000) {
     if (!await ask('کمتر از یک دقیقه تمرکز ثبت شده است. تایمر لغو شود؟')) return;
     writeTimer(null); paintTimer(); await render();
     return;
   }
-  const slot = await get('slots', slotId);
+  const slot = await calendarActionSlot(slotId,timerDate);
   writeTimer(null);
   paintTimer();
   clearInterval(timerTick); timerTick = null;
   if (!slot) { notify('این زنگ پیدا نشد؛ زمان ثبت نشد.'); return; }
   if (slot.type === 'مرور') { notify('زنگ مرور با تایمر ثبت نمی‌شود.'); return; }
   if (!await ask(`تایمر بسته شود؟\n\nزمان مفید: ${fa(Math.round(effectiveMs / 60000))} دقیقه\nاکنون مقدار انجام‌شده را ثبت می‌کنیم.`)) return;
-  selectedDate = timerState && timerState.date ? timerState.date : selectedDate;
-  await record(slot, payload);
+  await record(slot, payload, timerDate);
 }
 
 async function restoreTimer() {
