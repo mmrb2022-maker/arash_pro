@@ -336,12 +336,12 @@ function getSavedTheme() {
  }
 
 function applyTheme(theme) {
-  let t = theme === 'light' ? 'light' : 'dark';
+  let t = theme === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light') : theme === 'light' ? 'light' : 'dark';
   document.documentElement.dataset.theme = t;
-  safeStorage.setItem('arash-theme', t);
+  safeStorage.setItem('arash-theme', theme === 'system' ? 'system' : t);
   let meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = t === 'dark' ? '#211831' : '#5936a8';
-  if ($('themeSelect')) $('themeSelect').value = t;
+  if ($('themeSelect')) $('themeSelect').value = theme === 'system' ? 'system' : t;
   const paths = t === 'dark' ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>' : '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>';
   for(const id of ['themeToggle','toolbarTheme']) {
    const el=$(id); if(!el)continue;
@@ -1244,6 +1244,7 @@ function chartBarRows(rows) {
  }
 
 async function renderCharts() {
+  const previousRings=[...document.querySelectorAll('#chartOverview .chart-ring')].map(el=>el.style.getPropertyValue('--pct'));
   let [resources, records, mistakes, slots, allocs] = await Promise.all(['resources', 'records', 'mistakes', 'slots', 'allocations'].map(all));
   slots=slots.map(singleTask);
   let d0 = new Date();
@@ -1334,7 +1335,19 @@ async function renderCharts() {
    pTotal = data.pageTotals.reduce((a, b) => a + b, 0),
    tDone = data.tests.reduce((a, b) => a + b, 0),
    tTotal = data.testTotals.reduce((a, b) => a + b, 0);
+  let insight=$('premiumInsights');
+  if(!insight){insight=document.createElement('div');insight.id='premiumInsights';insight.className='chart-grid two';$('charts').appendChild(insight);}
+  const summary=data.names.map((name,i)=>({name,done:data.pages[i]+data.tests[i],total:data.pageTotals[i]+data.testTotals[i],pct:((data.pageTotals[i]?data.pages[i]/data.pageTotals[i]:0)+(data.testTotals[i]?data.tests[i]/data.testTotals[i]:0))/((data.pageTotals[i]?1:0)+(data.testTotals[i]?1:0)||1)*100}));
+  const rings=summary.filter(x=>x.total).map(x=>`<div class="subject-orbit"><div class="chart-ring" style="--pct:${Math.min(100,x.pct).toFixed(2)}%"><b>${faPct(x.pct)}</b></div><b>${esc(x.name)}</b></div>`).join('');
+  const journey=resourceOrder(resources).map(r=>{const t=resourceProgressTotals(r,records,allocs),complete=(!(r.pages>0)||t.pages>=r.pages)&&(!(r.tests>0)||t.tests>=r.tests)&&(r.pages>0||r.tests>0);return `<li class="resource-milestone ${complete?'complete':''}"><b>${esc(r.subject)} · ${esc(r.name)}</b><span>${r.pages>0?`${fa(Math.min(t.pages,r.pages))} از ${fa(r.pages)} صفحه`:''}${r.pages>0&&r.tests>0?' · ':''}${r.tests>0?`${fa(Math.min(t.tests,r.tests))} از ${fa(r.tests)} تست`:''}${!(r.pages>0||r.tests>0)?'ظرفیت تعیین نشده':''}</span><small>${complete?'تکمیل‌شده':t.pages||t.tests?'در حال پیشرفت':'هنوز آغاز نشده'}</small></li>`}).join('');
+  insight.innerHTML=chartCard('نمای دایره‌ای درس‌ها','میانگین درصد صفحات و تست‌ها؛ فقط ظرفیت‌های تعیین‌شده',rings?`<div class="subject-orbits">${rings}</div>`:'<p class="muted">— · هنوز منبع دارای ظرفیت ثبت نشده است.</p>')+chartCard('مسیر منابع','به‌ترتیب ثبت؛ وضعیت واقعی هر منبع',journey?`<ol class="resource-journey">${journey}</ol>`:'<p class="muted">— · هنوز منبعی ثبت نشده است.</p>');
   $('chartOverview').innerHTML = chartRing('پیشرفت صفحات', pDone, pTotal, 'صفحه') + chartRing('پیشرفت تست‌ها', tDone, tTotal, 'تست');
+  if(document.documentElement.dataset.effects!=='reduced'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   document.querySelectorAll('#chartOverview .chart-ring').forEach((el,i)=>{
+    const from=previousRings[i],to=el.style.getPropertyValue('--pct');
+    if(from&&from!==to&&el.animate)el.animate([{'--pct':from},{'--pct':to}],{duration:350,easing:'ease-out'});
+   });
+  }
   let rows = [];
   data.names.forEach((n, i) => {
    rows.push({
@@ -1627,7 +1640,7 @@ async function loadSettings() {
   if ($('sPresetPages')) $('sPresetPages').value = String(capCfg.pagesPer75);
   if ($('sPresetTests')) $('sPresetTests').value = String(capCfg.testsPer75);
   applyTheme(s.theme || getSavedTheme() || 'dark');
-  $('themeSelect').value = document.documentElement.dataset.theme;
+  $('themeSelect').value = getSavedTheme() === 'system' ? 'system' : document.documentElement.dataset.theme;
   const currentMakeups=(await all('slots')).filter(x=>x.isMakeup&&slotActiveOn(x,localDate()));
   let html = '';
   for (let d = 0; d < 7; d++) {
@@ -1714,7 +1727,7 @@ async function saveSettings() {
    focusGoalMinutes: Number.isInteger(goalRaw) && goalRaw >= 5 ? goalRaw : (old.focusGoalMinutes || 90),
    presetPagesPer75: Number.isInteger(capP) && capP > 0 ? capP : (old.presetPagesPer75 || 10),
    presetTestsPer75: Number.isInteger(capT) && capT >= 0 ? capT : (old.presetTestsPer75 ?? 3),
-   theme: document.documentElement.dataset.theme || 'dark',
+   theme: getSavedTheme() || 'dark',
    goal: $('sGoal').value,
    startDate: requestedStart,
    makeupCount: 3,
@@ -2118,7 +2131,7 @@ async function editSlot(id) {
     const refresh=()=>fillSubjectResources(select,subject.value,resources,NONE);
     subject.addEventListener('input',refresh);subject.addEventListener('change',refresh);dlg.querySelector('[name=type]').addEventListener('change',refresh);refresh();
    },
-   message: `${days[s.day]} · \u2066${s.start}–${s.end}\u2069`,
+   message: `${days[s.day]} · \u2066${s.start}–${s.end}\u2069 · ${(await all('records')).some(r=>r.slotId===s.id&&r.date===localDate())&&!s.isMakeup?'اعمال از فردا؛ عملکرد امروز حفظ می‌شود':'اعمال از امروز یا تاریخ شروع این زنگ'}؛ سوابق گذشته حفظ می‌شوند.`,
    confirm: 'ذخیرهٔ تغییرات',
    validate: (v) => {
     if (!v.subject.trim()) return 'نام درس نمی‌تواند خالی باشد.';
@@ -2267,6 +2280,22 @@ document.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => showPage
 
 $('themeToggle').onclick = toggleTheme;
 if ($('toolbarTheme')) $('toolbarTheme').onclick = toggleTheme;
+
+
+// ترجیحات بصری فقط روی همین دستگاه؛ بدون تغییر رکوردها یا مهاجرت داده.
+const themeSystemOption=new Option('مطابق تنظیم دستگاه','system');$('themeSelect').appendChild(themeSystemOption);
+const visualCard=document.createElement('div');visualCard.className='card visual-preferences';
+visualCard.innerHTML='<h3>آرامش بصری</h3><div class="field"><label for="visualEffects">میزان جلوه‌ها</label><select id="visualEffects"><option value="subtle">ظریف و متعادل</option><option value="reduced">کاهش حرکت و شفافیت</option></select></div><div class="field"><label for="quietFocus">نمای خلوت هنگام تمرکز</label><select id="quietFocus"><option value="off">نمای عادی</option><option value="on">کاهش تأکید بخش‌های فرعی</option></select></div><p class="muted">تنظیم کاهش حرکت دستگاه همیشه رعایت می‌شود. این انتخاب‌ها روی عملکرد و سوابق اثری ندارند.</p>';
+$('settingsAppearance').appendChild(visualCard);
+function applyVisualPreferences(){
+ document.documentElement.dataset.effects=safeStorage.getItem('arash-effects')==='reduced'?'reduced':'subtle';
+ document.documentElement.dataset.quietFocus=safeStorage.getItem('arash-quiet-focus')==='on'?'on':'off';
+ $('visualEffects').value=document.documentElement.dataset.effects;$('quietFocus').value=document.documentElement.dataset.quietFocus;
+}
+$('visualEffects').onchange=e=>{safeStorage.setItem('arash-effects',e.target.value);applyVisualPreferences();};
+$('quietFocus').onchange=e=>{safeStorage.setItem('arash-quiet-focus',e.target.value);applyVisualPreferences();};
+applyVisualPreferences();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(getSavedTheme()==='system')applyTheme('system');});
 
 $('themeSelect').onchange = e => saveTheme(e.target.value);
 

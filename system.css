@@ -1086,3 +1086,50 @@ body .daily-makeup{margin:8px 0;padding:8px 0;background:transparent;border:0;bo
 body .daily-makeup>h3{margin:8px!important;font-size:13px}
 body .makeup-editor{margin:6px 8px}
 body .slot-resource{margin:6px 0;overflow-wrap:anywhere}
+
+/* Q — Premium Glass: آرام، آفلاین و بدون حرکت محیطی دائمی */
+:root{--premium-edge:rgba(142,116,185,.24);--premium-shadow:0 8px 26px rgba(42,24,75,.055);--premium-glass:rgba(250,248,255,.92)}
+:root[data-theme="dark"]{--premium-edge:rgba(195,182,216,.17);--premium-shadow:0 8px 28px rgba(0,0,0,.14);--premium-glass:rgba(29,22,43,.93)}
+body{background-image:radial-gradient(ellipse at 90% 0,rgba(130,96,177,.10),transparent 55%);background-attachment:scroll}
+body .card{border:1px solid var(--premium-edge);box-shadow:var(--premium-shadow);border-radius:18px}
+body .card h2,body .card h3{line-height:1.7;letter-spacing:0}
+body .hero{border-bottom:1px solid rgba(216,204,239,.22);box-shadow:0 6px 22px #28134412}
+body #bottomNav,body dialog.sheet{background:var(--premium-glass)!important;border:1px solid var(--premium-edge);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 8px 30px #170b2920}
+body #bottomNav button.active{box-shadow:inset 0 0 0 1px rgba(168,139,210,.23)}
+body .btn{transition:transform .14s ease,box-shadow .14s ease,background-color .18s ease;box-shadow:inset 0 1px 0 #ffffff18,0 2px 0 #25113d18}
+body .btn:active{transform:translateY(1px);box-shadow:inset 0 2px 4px #14092222}
+body :is(button,input,select,textarea):focus-visible{outline:2px solid #a68bd1;outline-offset:3px;box-shadow:0 0 0 5px #9670c21a}
+body .slot-resource{border-inline-start:2px solid #a48abb;padding-inline-start:8px;line-height:1.8;margin:8px 0}
+body #todaySlots .item,body #todayMakeupSlots .item{padding:14px;box-shadow:none}
+body .item-top b{line-height:1.8}
+body .progress{height:6px!important}
+body .page.active{animation:premium-page .18s ease-out both}
+@keyframes premium-page{from{opacity:.65;transform:translateY(4px)}to{opacity:1;transform:none}}
+body .toast.ok i{animation:premium-check .24s ease-out both;border-radius:50%;box-shadow:0 0 0 4px #a48abb18}
+@keyframes premium-check{from{transform:scale(.7);opacity:.4}to{transform:scale(1);opacity:1}}
+body #calendar .daybtn.active{box-shadow:0 0 0 3px #a48abb26!important}
+body .chart-ring{box-shadow:0 0 0 1px var(--premium-edge),0 8px 24px #7244a410;transition:--pct .4s ease}
+@property --pct{syntax:'<percentage>';initial-value:0%;inherits:false}
+body .chart-bar-fill,body .progress>span{transition:width .35s ease}
+body #premiumInsights{margin-top:16px}
+body .subject-orbits{display:flex;flex-wrap:wrap;gap:20px;justify-content:center;padding:12px 0}
+body .subject-orbit{display:flex;flex-direction:column;align-items:center;gap:12px;max-width:130px;text-align:center}
+body .subject-orbit .chart-ring{width:88px;height:88px;min-width:88px}
+body .resource-journey{list-style:none;padding:0 14px 0 0;margin:12px 0}
+body .resource-milestone{position:relative;display:flex;flex-direction:column;gap:5px;padding:0 18px 20px 0;border-inline-start:1px solid var(--premium-edge);font-size:13px}
+body .resource-milestone::before{content:'';position:absolute;right:-5px;top:5px;width:9px;height:9px;border-radius:50%;background:#9f88bc;border:2px solid var(--premium-glass)}
+body .resource-milestone.complete::before{background:#6838a6}
+body .resource-milestone span,body .resource-milestone small{color:var(--muted);line-height:1.8}
+body .resource-milestone:last-child{padding-bottom:0}
+:root[data-quiet-focus="on"] body.timer-active #dashboard :is(.stats,.dashboard-progress,.day-finalize-card){opacity:.55}
+:root[data-quiet-focus="on"] body.timer-active #focusBar{box-shadow:0 0 0 1px #a48abb55,0 5px 22px #7244a41a}
+:root[data-effects="reduced"] *, :root[data-effects="reduced"] *::before,:root[data-effects="reduced"] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media print{body{background:white!important}body .card{box-shadow:none!important}#premiumInsights{break-inside:avoid}}
+/* کنتراست متن‌های تحلیل در پوستهٔ روشن */
+:root[data-theme="light"] #charts .charts-head-row h2{color:#392550!important}
+:root[data-theme="light"] #charts :is(.charts-note,.charts-head .muted,.charts-kicker){color:#68557f!important}
+:root[data-theme="light"] #charts .range-switch{background:#eee8f6!important;border:1px solid #d9cde8}
+:root[data-theme="light"] #charts .range-switch button{color:#58426f!important}
+:root[data-theme="light"] #charts .range-switch button.active{background:#fff!important;color:#412469!important}
+:root[data-theme="light"] #charts .live-calc-tag{color:#63448c!important;background:#eee6f8!important}
