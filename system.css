@@ -1080,3 +1080,9 @@ body #calendarDayProgram>h3{margin-top:18px!important}
 
 body #calendar .weekstrip{display:flex!important;overflow-x:auto!important;max-width:100%;padding:6px 3px 12px}
 body #calendar .weekstrip .daybtn{flex:0 0 66px!important;min-width:66px!important;white-space:nowrap}
+
+/* R — ردیف جبرانی هم‌اندازهٔ برنامه و ویرایش بازشونده */
+body .daily-makeup{margin:8px 0;padding:8px 0;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0}
+body .daily-makeup>h3{margin:8px!important;font-size:13px}
+body .makeup-editor{margin:6px 8px}
+body .slot-resource{margin:6px 0;overflow-wrap:anywhere}
