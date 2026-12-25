@@ -1,7 +1,7 @@
 /* ARASH PWA — نصب، آماده‌سازی آفلاین و به‌روزرسانی با تأیید کاربر */
 (() => {
  'use strict';
- const VERSION='2.6.0', $=id=>document.getElementById(id);
+ const VERSION='2.6.1', $=id=>document.getElementById(id);
  let registration=null, installPrompt=null, checking=false, applying=false, lastAuto=0, announced=false;
  const watched=new WeakSet(), watchedWorkers=new WeakSet();
  function text(id,value){const el=$(id);if(el)el.textContent=value;}

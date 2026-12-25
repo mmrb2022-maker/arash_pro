@@ -1133,3 +1133,26 @@ body .resource-milestone:last-child{padding-bottom:0}
 :root[data-theme="light"] #charts .range-switch button{color:#58426f!important}
 :root[data-theme="light"] #charts .range-switch button.active{background:#fff!important;color:#412469!important}
 :root[data-theme="light"] #charts .live-calc-tag{color:#63448c!important;background:#eee6f8!important}
+
+/* P — هندسهٔ یکپارچهٔ دکمه‌ها؛ متن وسط، گروه متوازن، بازگشت در راست */
+body .btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;vertical-align:middle;gap:6px;line-height:1.65;white-space:normal;overflow-wrap:anywhere}
+body :is(.actions,.mode-actions,.part-actions,.test-check-actions){justify-content:center;align-items:stretch;gap:8px}
+body .actions .btn.red{margin-inline-start:0}
+body .actions>.btn,body .mode-actions>.btn{flex:0 1 190px;min-width:0;min-height:44px}
+body .part-actions>.btn{flex:1 1 84px;min-width:0;min-height:44px}
+body .part-row .part-actions{justify-content:center}
+body .card>.btn:not(.settings-back),body .makeup-editor>.btn{display:flex;width:fit-content;max-width:100%;min-height:44px;margin-inline:auto}
+body dialog.sheet .dlg-foot{justify-content:center!important;align-items:stretch;gap:10px!important}
+body dialog.sheet .dlg-foot>.btn{flex:1 1 0;min-width:0;min-height:46px}
+body .focus-actions{display:flex;align-items:stretch;justify-content:center;gap:6px}
+body .focus-actions>.btn{min-width:0;justify-content:center;text-align:center}
+body .settings-subhead{align-items:center}
+body .settings-back{flex:0 0 52px;margin-inline:0}
+body .calendar-controls .btn,body .range-switch button{justify-content:center;text-align:center}
+@media(max-width:480px){
+ body .actions>.btn,body .mode-actions>.btn{flex:1 1 calc(50% - 8px);max-width:100%}
+ body .actions>.btn:only-child,body .mode-actions>.btn:only-child{flex:0 1 100%;width:100%}
+ body .card>.btn:not(.settings-back),body .makeup-editor>.btn{width:100%}
+ body .part-row .part-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+ body .part-row .part-actions>.btn{width:100%;min-width:0}
+}
