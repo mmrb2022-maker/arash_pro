@@ -1156,3 +1156,31 @@ body .calendar-controls .btn,body .range-switch button{justify-content:center;te
  body .part-row .part-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
  body .part-row .part-actions>.btn{width:100%;min-width:0}
 }
+
+/* O — وضوح تصمیم، فرم‌های امن و تحلیل لایه‌ای */
+body [hidden]{display:none!important}
+body .next-slot-brief{border-inline-start:3px solid #9671c2;background:linear-gradient(120deg,#9e80c20d,transparent)}
+body .next-slot-brief h2{margin:5px 0 10px!important}
+body .next-slot-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin-bottom:8px;font-size:13px}
+body .pending-plan-note{background:#9e80c214;border:1px solid var(--premium-edge);border-radius:12px;padding:10px;margin:10px 0;font-size:12px;line-height:1.9}
+body .slot-extra-actions{margin-top:10px;border-top:1px solid var(--premium-edge);padding-top:4px}
+body .slot-extra-actions summary{font-size:12px;padding:7px 0;color:var(--muted)}
+body .analysis-details{margin:14px 0;border:1px solid var(--premium-edge);border-radius:16px;padding:10px}
+body .analysis-details>summary{cursor:pointer;padding:8px;font-size:14px;font-weight:600;color:var(--ink)}
+body .analysis-details[open]>summary{margin-bottom:12px}
+body .analysis-details>.card{margin-bottom:0}
+body #calendarDayTitle{line-height:1.9}
+body .test-check-overlay:focus-within{outline:none}
+body .field[hidden]{display:none!important}
+body .calendar-slot-detail{margin:10px 0;border:1px solid var(--premium-edge);border-radius:14px;padding:8px}
+body .calendar-slot-detail>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;padding:6px;cursor:pointer;line-height:1.8;color:var(--ink)}
+body .calendar-slot-detail>summary small{grid-column:1 / -1;color:var(--muted)}
+body .calendar-slot-detail[open]>summary{border-bottom:1px solid var(--premium-edge);margin-bottom:8px}
+body dialog.sheet .dlg-foot{position:sticky;bottom:0;z-index:2;background:var(--premium-glass)}
+@media(max-width:380px){body .calendar-slot-detail>summary{grid-template-columns:1fr}body .calendar-slot-detail>summary>span{justify-self:start}}
+body #calendar>.card:first-child>.item-top{display:grid;grid-template-columns:1fr;gap:8px}
+body #calendar>.card:first-child>.item-top>.actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;margin:0}
+body #calendar>.card:first-child>.item-top>.actions>.btn{width:100%;min-width:0}
+/* هدف لمسی قابل‌اتکا و راهنمای تقویم خوانا، بدون بزرگ‌نمایی آیکون */
+body .theme-quick,body .toolbar-theme{width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important}
+body .calendar-legend{font-size:12px}

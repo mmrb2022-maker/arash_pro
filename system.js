@@ -485,6 +485,7 @@
       e.preventDefault();
       const target = $(a.dataset.jump);
       if (target) {
+        let details=target.closest('details');while(details){details.open=true;details=details.parentElement?.closest('details');}
         const y = target.getBoundingClientRect().top + window.scrollY - 56;
         window.scrollTo(0, Math.max(0, y));
         bar.querySelectorAll('a').forEach((x) => x.classList.toggle('active', x === a));
